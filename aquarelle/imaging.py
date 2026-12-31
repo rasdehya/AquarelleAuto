@@ -29,14 +29,18 @@ def metadata(path):
         }
 
 
-def apply_levels(im, in_black, in_white, out_black, out_white):
-    """Équivalent Pillow du filtre Niveau (simulation / repli local)."""
+def apply_levels(im, in_black, in_white, out_black, out_white, gamma=1.0):
+    """Équivalent Pillow du filtre Niveau (sortie = LUT). gamma : 1,00 = neutre."""
     if in_white <= in_black:
         raise ValueError("Niveaux : entrée noir >= entrée blanc")
+    if gamma <= 0:
+        raise ValueError("Niveaux : gamma doit être > 0 (1,00 = neutre)")
     lut = []
     for v in range(256):
         t = (v - in_black) / (in_white - in_black)
         t = max(0.0, min(1.0, t))
+        if gamma != 1.0:
+            t = t ** (1.0 / gamma)
         lut.append(round(out_black + t * (out_white - out_black)))
     return im.convert("RGB").point(lut * 3)
 

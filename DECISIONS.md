@@ -214,3 +214,13 @@ les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
   mode est sélectionnable dans Paramètres (`auto | simulation | test`), plus
   besoin d'éditer `config.json` à la main. Retour en mode `auto` seulement
   lorsque le scanner est rebranché et détecté (ImageCaptureCore).
+
+## Mise à jour 2026-12-31 (2) — Niveaux réglables par image (dessin 1 / dessin 2)
+- Le jeu de niveaux global (`levels_input_black/white`, partagé par les deux cartes)
+  est remplacé par **deux jeux par image** : `levels_1_input_black` / `levels_1_gamma` /
+  `levels_1_input_white` et idem `_2_*`, exposés dans Paramètres (« Niveaux image 1/2 »).
+  Gamma ajouté au filtre Niveaux (1,00 = neutre), réglable par image.
+- Valeurs retenues (retouche locale Pillow, sans Photoshop) : **image 1 : 80 / 1,00 / 240 ;
+  image 2 : 80 / 1,00 / 230**. Sortie partagée inchangée (`levels_output_black/white` = 0/255).
+- Demande utilisateur (2026-12-31) ; correspond aux défauts « dessin 1 / dessin 2 »
+  consignés le 2026-12-30. Anti-poussière toujours pas branché.

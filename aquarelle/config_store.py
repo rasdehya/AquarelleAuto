@@ -46,8 +46,12 @@ SETTINGS_SCHEMA = [
     ("photoshop", "target_width_px", "int", "Redimensionnement — largeur (px)", "0 = largeur inchangée.", 0, 20000, None),
     ("photoshop", "target_height_px", "int", "Redimensionnement — hauteur (px)", "0 = hauteur proportionnelle.", 0, 20000, None),
     ("photoshop", "border_crop_px", "int", "Nettoyage des bords (px)", "Pixels retirés sur chaque bord. 0 = aucun.", 0, 2000, None),
-    ("photoshop", "levels_input_black", "range", "Niveau — entrée noir", "Point noir d'entrée du filtre Niveau.", 0, 255, None),
-    ("photoshop", "levels_input_white", "range", "Niveau — entrée blanc", "Point blanc d'entrée du filtre Niveau.", 0, 255, None),
+    ("photoshop", "levels_1_input_black", "range", "Niveaux image 1 — entrée noir", "Point noir d'entrée (image 1).", 0, 255, None),
+    ("photoshop", "levels_1_gamma", "float", "Niveaux image 1 — gamma", "Balance des gris (1,00 = neutre).", 0.2, 5.0, None),
+    ("photoshop", "levels_1_input_white", "range", "Niveaux image 1 — entrée blanc", "Point blanc d'entrée (image 1).", 0, 255, None),
+    ("photoshop", "levels_2_input_black", "range", "Niveaux image 2 — entrée noir", "Point noir d'entrée (image 2).", 0, 255, None),
+    ("photoshop", "levels_2_gamma", "float", "Niveaux image 2 — gamma", "Balance des gris (1,00 = neutre).", 0.2, 5.0, None),
+    ("photoshop", "levels_2_input_white", "range", "Niveaux image 2 — entrée blanc", "Point blanc d'entrée (image 2).", 0, 255, None),
     ("photoshop", "levels_output_black", "range", "Niveau — sortie noir", "Point noir de sortie du filtre Niveau.", 0, 255, None),
     ("photoshop", "levels_output_white", "range", "Niveau — sortie blanc", "Point blanc de sortie du filtre Niveau.", 0, 255, None),
     ("photoshop", "filtre_poussiere", "select", "Filtre anti-poussière par défaut", "Méthode retenue par défaut pour l'étape anti-poussière (variantes testées sur page7, moteur intégré ensuite). claude_8_nettoyage = multi-échelle blackhat + protection des traits (n°8) ; claude_7_auto = détection adaptative au grain (n°7) ; pillow_* / cv_* / inpaint_* = variantes des prototypes.", None, None, ["aucun", "claude_8_nettoyage", "claude_8a_seuils_haut", "claude_8b_seuils_bas", "claude_8c_aires_elargies", "claude_8d_protection21", "claude_7_auto", "claude_7a_k3", "claude_7b_k8", "claude_7c_noyau13", "pillow_med3_s25", "pillow_med5_s40", "cv_median5_s25", "cv_nlm_h10", "inpaint_compact_s60"]),
@@ -135,8 +139,9 @@ class ConfigStore:
             _set_path(new[category], path, value)
         # cohérence métier minimale
         ps = new["photoshop"]
-        if ps["levels_input_black"] >= ps["levels_input_white"]:
-            raise ValueError("Niveau : l'entrée noir doit être < l'entrée blanc.")
+        for i in (1, 2):
+            if new["photoshop"][f"levels_{i}_input_black"] >= new["photoshop"][f"levels_{i}_input_white"]:
+                raise ValueError(f"Niveau image {i} : l'entrée noir doit être < l'entrée blanc.")
         if ps["levels_output_black"] >= ps["levels_output_white"]:
             raise ValueError("Niveau : la sortie noir doit être < la sortie blanc.")
         self.data = new

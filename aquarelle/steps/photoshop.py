@@ -16,14 +16,16 @@ from ..config_store import format_name
 from ..imaging import apply_levels, crop_border, resize_to, save
 
 
-def _local_retouch(src, out, cfg):
+def _local_retouch(src, out, cfg, index):
     ps = cfg["photoshop"]
     with Image.open(src) as im:
         im = im.convert("RGB")
         im = resize_to(im, int(ps["target_width_px"]), int(ps["target_height_px"]))
         im = crop_border(im, int(ps["border_crop_px"]))
-        im = apply_levels(im, int(ps["levels_input_black"]), int(ps["levels_input_white"]),
-                          int(ps["levels_output_black"]), int(ps["levels_output_white"]))
+        im = apply_levels(im, int(ps[f"levels_{index}_input_black"]),
+                          int(ps[f"levels_{index}_input_white"]),
+                          int(ps["levels_output_black"]), int(ps["levels_output_white"]),
+                          gamma=float(ps.get(f"levels_{index}_gamma", 1.0)))
         save(im, out)
 
 
@@ -32,8 +34,12 @@ def run_photoshop(src_files, cfg, work_dir, date, logger):
     for i, src in enumerate(src_files, start=1):
         outs.append(Path(work_dir) / format_name(cfg["photoshop"]["filename"], date=date, index=i))
     logger.info("Retouche locale via Pillow — Photoshop (application) non utilisé en automatique.")
-    for src, out in zip(src_files, outs):
-        _local_retouch(src, out, cfg)
+    for i, (src, out) in enumerate(zip(src_files, outs), start=1):
+        logger.info("Retouche image %d — niveaux : noir=%s gamma=%s blanc=%s",
+                    i, cfg["photoshop"].get(f"levels_{i}_input_black"),
+                    cfg["photoshop"].get(f"levels_{i}_gamma", 1.0),
+                    cfg["photoshop"].get(f"levels_{i}_input_white"))
+        _local_retouch(src, out, cfg, i)
     return outs
 
 
