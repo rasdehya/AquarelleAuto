@@ -14,7 +14,8 @@
     "dpi": 300,
     "page_width_px": 2550,
     "page_height_px": 3510,
-    "page_filename": "{date}_page.png"
+    "page_filename": "{date}_page.png",
+    "test_image": ""
   },
   "decoupe": {
     "mode": "contours",

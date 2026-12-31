@@ -23,6 +23,7 @@ SETTINGS_SCHEMA = [
     ("scan", "page_width_px", "int", "Largeur de page (px)", "Largeur de la page scannée, utilisée par la découpe et la simulation.", 100, 20000, None),
     ("scan", "page_height_px", "int", "Hauteur de page (px)", "Hauteur de la page scannée.", 100, 20000, None),
     ("scan", "page_filename", "text", "Nom du fichier brut", "Modèle : {date} accepté.", None, None, None),
+    ("scan", "test_image", "text", "Image brute de test (mode test)", "Chemin vers une image brute existante à utiliser au lieu de scanner (mode test).", None, None, None),
     ("decoupe", "mode", "select", "Mode de découpe", "contours = détecte les bords des deux cartons (tailles variables) ; fixed = coordonnées fixes ci-dessous.", None, None, ["contours", "fixed"]),
     ("decoupe", "fallback", "select", "Repli si contours introuvables", "fixed = coordonnées fixes ; error = échec explicite de l'étape.", None, None, ["fixed", "error"]),
     ("decoupe", "margin_px", "int", "Marge intérieure (px)", "Pixels retirés sur chaque bord du carton détecté, en plus du nettoyage Photoshop.", 0, 500, None),

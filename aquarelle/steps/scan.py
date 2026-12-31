@@ -53,5 +53,18 @@ def run_scan(cfg, work_dir, date, logger):
         if not out.exists() or out.stat().st_size == 0:
             raise RuntimeError(f"Le scan n'a pas produit le fichier attendu : {out}")
         return out
+    if mode == "test":
+        # Mode test : utiliser une image brute existante au lieu de scanner
+        test_image = cfg["scan"].get("test_image", "").strip()
+        if not test_image:
+            raise RuntimeError("Mode test : aucun fichier test_image configuré dans scan.test_image")
+        test_path = Path(test_image)
+        if not test_path.exists():
+            raise RuntimeError(f"Mode test : fichier test_image introuvable : {test_path}")
+        import shutil
+        shutil.copy2(test_path, out)
+        logger.info("Scan en mode TEST : copie de l'image brute existante %s", test_path)
+        return out
+
     logger.warning("Scan en mode SIMULATION (génération d'une page d'exemple) — pas de scanner réel.")
     return make_sample_page(out, cfg)
