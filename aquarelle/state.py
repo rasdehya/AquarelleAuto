@@ -41,9 +41,29 @@ class StateStore:
         self.lock = threading.RLock()
         if self.path.exists():
             self.data = json.loads(self.path.read_text(encoding="utf-8"))
-            merged = fresh_state()
-            merged.update(self.data)
-            self.data = merged
+            # Valider que le work_dir persistant est encore valide (existe et est dans le projet)
+            work_dir = self.data.get("work_dir")
+            if work_dir:
+                work_path = Path(work_dir)
+                project_root_path = Path(project_root).resolve()
+                try:
+                    # Vérifier que le work_dir existe et est dans le projet courant
+                    if not work_path.exists() or not work_path.resolve().is_relative_to(project_root_path):
+                        # work_dir invalide -> reset complet
+                        self.data = fresh_state()
+                        self.save()
+                    else:
+                        merged = fresh_state()
+                        merged.update(self.data)
+                        self.data = merged
+                except (ValueError, OSError):
+                    # Erreur de résolution de chemin -> reset
+                    self.data = fresh_state()
+                    self.save()
+            else:
+                merged = fresh_state()
+                merged.update(self.data)
+                self.data = merged
         else:
             self.data = fresh_state()
             self.save()
