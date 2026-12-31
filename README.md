@@ -55,19 +55,23 @@ Secrets : jamais dans `config.json` — variables d'environnement (`MAIL_PASSWOR
 
 ## Modes de fonctionnement
 
-- **Simulation** (défaut hors macOS, ou `mode = simulation` dans Paramètres) : page
-  d'exemple générée, retouche équivalente en Pillow, publication préparée, mail en
+- **Simulation** (défaut hors macOS, ou `scan.mode = simulation` dans Paramètres) : page
+  d'exemple générée, publication préparée, mail en
   brouillon `.eml`. C'est le mode utilisé pour développer et tester ici.
-- **Mac réel** (`mode = auto` sur macOS) :
+- **Test** (`scan.mode = test` dans Paramètres) : pas de scanner — copie d'une image
+  brute existante (champ « Image brute de test », `scan.test_image`). Reste
+  utilisable dans Paramètres sans toucher `config.json` à la main.
+- **Mac réel** (`scan.mode = auto` sur macOS) :
   - Scan : par défaut, scan via le framework **ImageCaptureCore** (celui
     d'Image Capture) grâce au paquet `pneuma-pagescan` (installé seulement sur
     macOS), exécuté en sous-processus dédié ; réglages dans Paramètres > Scan
     (DPI, filtre de nom du scanner). Une « Commande de scan » personnalisée
     (`{output}` = chemin de sortie), si elle est renseignée, reste prioritaire.
     Validé sur EPSON Perfection V37/V370 : page 2550×3510 px à 300 DPI.
-  - Photoshop : ExtendScript généré depuis la configuration (`scripts/photoshop_retouche.jsx`
-    est le modèle) exécuté via `osascript` ; renseigner le nom exact de l'application
-    selon la version installée et vérifier le bloc Niveaux sur cette version.
+  - Retouche : **Python local (Pillow)** — redimensionnement, nettoyage des
+    bords, niveaux. Photoshop (l'application) n'est PAS utilisé en automatique ;
+    il n'intervient que via le bouton « Prendre la main dans Photoshop » de la
+    Preview (le nom de l'application, `photoshop.app_name`, ne sert qu'à cela).
   - Publication : API Meta officielle = compte professionnel + application validée
     requis. Par défaut, préparation semi-manuelle (JPEG + fichier texte de légende
     dans `<session>/publication/`), plutôt qu'un envoi automatique fragile.
@@ -107,11 +111,9 @@ aquarelle/
   state.py                 état persistant (state.json)
   config_store.py          lecture/écriture config + schéma de l'écran Paramètres
   imaging.py               opérations image, métadonnées, page d'exemple
-  steps/                   scan.py, crop.py, photoshop.py, export.py,
-                           publication.py, mail.py (chacune rejouable seule)
+  steps/                   scan.py, crop.py, photoshop.py (retouche locale Pillow),
+                           export.py, publication.py, mail.py (chacune rejouable seule)
   templates/, static/      écrans (JavaScript vanilla, aucun build)
-scripts/
-  photoshop_retouche.jsx   modèle ExtendScript (valeurs injectées depuis la config)
 tests/test_pipeline.py     tests étape par étape (simulation)
 DECISIONS.md               options envisagées et refusées, points à vérifier sur le Mac
 ```
@@ -119,12 +121,12 @@ DECISIONS.md               options envisagées et refusées, points à vérifier
 ## État sur le Mac cible (relevé SSH du 2026-12-30)
 
 La machine `192.168.1.20` (utilisateur `bruno`) est joignable (ping et SSH par clé).
-Relevé en lecture seule : macOS 13.7.8 Intel, **Photoshop 2022 (23.5.1)** —
-`photoshop.app_name` est déjà réglé en conséquence dans `config.json` —, seul
+Relevé en lecture seule : macOS 13.7.8 Intel, Photoshop 2022 (23.5.1) présent (utilisé
+uniquement pour la reprise manuelle depuis la Preview), seul
 Python 3.9.6 système est disponible, aucun binaire `imagcapture` n'est installé
 (Image Capture.app est présente dans `/System/Applications`), pilotes Canon/Epson
 présents mais aucun scanner dans la liste des imprimantes macOS. Les points restant
-à vérifier sur place (déclenchement réel du scan, bloc Niveaux ExtendScript,
+à vérifier sur place (déclenchement réel du scan,
 coordonnées de découpe) sont listés dans `DECISIONS.md`, via les écrans
 Paramètres et « Tester cette étape ».
 

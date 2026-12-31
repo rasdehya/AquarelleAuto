@@ -16,7 +16,7 @@ STEP_OF_CATEGORY = {
 
 # Schéma de l'écran Paramètres : (catégorie, chemin pointé, type, libellé, description, min, max, options)
 SETTINGS_SCHEMA = [
-    ("scan", "mode", "select", "Mode de scan", "auto = scan via ImageCaptureCore (pagescan) sur macOS ; simulation = page d'exemple générée.", None, None, ["auto", "simulation"]),
+    ("scan", "mode", "select", "Mode de scan", "auto = scan via ImageCaptureCore (pagescan) sur macOS ; simulation = page d'exemple générée ; test = copie d'une image brute existante (champ « Image brute de test ») — aucun scanner requis.", None, None, ["auto", "simulation", "test"]),
     ("scan", "command", "text", "Commande de scan (macOS)", "Commande shell du Mac, avec {output} remplacé par le chemin de sortie. Vide = scan via ImageCaptureCore (pagescan).", None, None, None),
     ("scan", "device", "text", "Scanner (filtre de nom)", "Sous-chaîne du nom du scanner, ex. « V37 ». Vide = premier scanner à plat détecté.", None, None, None),
     ("scan", "dpi", "int", "Résolution (DPI)", "Résolution de la page scannée.", 72, 1200, None),
@@ -41,8 +41,8 @@ SETTINGS_SCHEMA = [
     ("decoupe", "images.1.y", "int", "Image 2 — y", "Ordonnée du coin haut-gauche, en pixels.", 0, 20000, None),
     ("decoupe", "images.1.width", "int", "Image 2 — largeur", "Largeur en pixels.", 1, 20000, None),
     ("decoupe", "images.1.height", "int", "Image 2 — hauteur", "Hauteur en pixels.", 1, 20000, None),
-    ("photoshop", "mode", "select", "Mode Photoshop", "auto = ExtendScript via osascript sur macOS ; simulation = équivalent Pillow.", None, None, ["auto", "simulation"]),
-    ("photoshop", "app_name", "text", "Nom de l'application Photoshop", "Nom macOS, ex. « Adobe Photoshop 2025 » selon la version installée.", None, None, None),
+    ("photoshop", "mode", "select", "Mode de retouche", "local = retouche Python (Pillow) : redimensionnement, nettoyage des bords, niveaux. Photoshop n'est utilisé que pour la reprise manuelle depuis la Preview.", None, None, ["local"]),
+    ("photoshop", "app_name", "text", "Nom de l'application Photoshop", "Utilisé uniquement pour la reprise manuelle (ouvrir les images dans Photoshop). Nom macOS, ex. « Adobe Photoshop 2025 » selon la version installée.", None, None, None),
     ("photoshop", "target_width_px", "int", "Redimensionnement — largeur (px)", "0 = largeur inchangée.", 0, 20000, None),
     ("photoshop", "target_height_px", "int", "Redimensionnement — hauteur (px)", "0 = hauteur proportionnelle.", 0, 20000, None),
     ("photoshop", "border_crop_px", "int", "Nettoyage des bords (px)", "Pixels retirés sur chaque bord. 0 = aucun.", 0, 2000, None),

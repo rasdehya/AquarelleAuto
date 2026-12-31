@@ -198,3 +198,19 @@ tenus dans le cadre, proportionnel, 360 dpi, valeurs réglables ; reprise
 manuelle par relecture depuis le disque, le resize auto ne réécrase pas le
 fichier corrigé) ; 4) resize ; 5) nettoyage des bords (taches/restes sur
 les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
+
+## Mise à jour 2026-12-31 — Photoshop n'est plus en automatique ; scan en standby
+- **Retouche automatique = Python local (Pillow) uniquement** : redimensionnement,
+  nettoyage des bords, niveaux. Le chemin ExtendScript/osascript vers Adobe
+  Photoshop est **supprimé** (`scripts/photoshop_retouche.jsx` retiré, branche
+  `mode=auto` macOS de `run_photoshop` supprimée). Photoshop (l'application)
+  n'intervient que via le bouton « Prendre la main dans Photoshop » de la Preview
+  (`open_manual`), la relecture des fichiers depuis le disque à la validation
+  restant inchangée. `photoshop.mode` devient `local` (sélection unique) ;
+  `photoshop.app_name` ne sert plus qu'à l'ouverture manuelle.
+- **Scan en standby** : scanner EPSON non détecté par macOS depuis le
+  2026-12-31 ; la chaîne est vérifiée en **mode test** (`scan.mode=test`,
+  `scan.test_image` = copie de la page brute, conduite par Paramètres) — le
+  mode est sélectionnable dans Paramètres (`auto | simulation | test`), plus
+  besoin d'éditer `config.json` à la main. Retour en mode `auto` seulement
+  lorsque le scanner est rebranché et détecté (ImageCaptureCore).

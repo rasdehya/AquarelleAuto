@@ -21,7 +21,7 @@ class PipelineTest(unittest.TestCase):
         # forcer la simulation : déterministe, sans scanner ni Photoshop
         self.ctrl = Controller(self.tmp)
         self.ctrl.cfg_store.update_category("scan", {"mode": "simulation"})
-        self.ctrl.cfg_store.update_category("photoshop", {"mode": "simulation"})
+        self.ctrl.cfg_store.update_category("photoshop", {"mode": "local"})
         self.ctrl._reload_cfg()
 
     def tearDown(self):
