@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>AquarelleAuto</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head><body>
+<header><strong>AquarelleAuto</strong>
+<nav><a href="{{ url_for('index') }}">Lancement</a> · <a href="{{ url_for('preview') }}">Preview et validation</a> · <a href="{{ url_for('settings') }}">Paramètres</a></nav>
+</header>
+<main>{% block body %}{% endblock %}</main>
+<script>
+async function postJSON(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                              body: body ? JSON.stringify(body) : undefined});
+  return r.json().catch(() => ({}));
+}
+function showMsg(id, text, ok) {
+  const el = document.getElementById(id);
+  if (el) { el.textContent = text; el.className = ok === false ? 'err' : 'ok'; }
+}
+</script>
+{% block scripts %}{% endblock %}
+</body></html>

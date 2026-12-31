@@ -1,0 +1,78 @@
+{
+  "app": {
+    "host": "0.0.0.0",
+    "port": 5000,
+    "work_root": "work",
+    "archive_root": "archives",
+    "state_file": "state.json",
+    "log_file": "logs/pipeline.log"
+  },
+  "scan": {
+    "mode": "auto",
+    "command": "",
+    "device": "",
+    "dpi": 300,
+    "page_width_px": 2550,
+    "page_height_px": 3510,
+    "page_filename": "{date}_page.png"
+  },
+  "decoupe": {
+    "mode": "contours",
+    "format": "png",
+    "filename": "{date}_{index}_decoupe.png",
+    "margin_px": 0,
+    "fallback": "fixed",
+    "min_size_px": 400,
+    "line_coverage": 0.35,
+    "contour_gradient": 20,
+    "images": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 2436,
+        "height": 1726
+      },
+      {
+        "x": 0,
+        "y": 1780,
+        "width": 1716,
+        "height": 1194
+      }
+    ],
+    "edge_min_contrast": 6.0
+  },
+  "photoshop": {
+    "mode": "auto",
+    "app_name": "Adobe Photoshop 2022",
+    "target_width_px": 1600,
+    "target_height_px": 0,
+    "border_crop_px": 12,
+    "levels_input_black": 0,
+    "levels_input_white": 255,
+    "levels_output_black": 0,
+    "levels_output_white": 255,
+    "filename": "{date}_{index}_retouchee.png",
+    "filtre_poussiere": "claude_8_nettoyage"
+  },
+  "export": {
+    "archive_format": "png",
+    "jpeg_quality": 90,
+    "social_max_width_px": 1080,
+    "archive_filename": "{date}_{index}_archive.{ext}",
+    "social_filename": "{date}_{index}_social.jpg"
+  },
+  "publication": {
+    "mode": "preparation",
+    "caption_template": "Aquarelle du {date} — image {index}",
+    "hashtags": "#aquarelle"
+  },
+  "mail": {
+    "mode": "preparation",
+    "recipients_file": "diffusion.txt",
+    "subject_template": "AquarelleAuto — {date}",
+    "body_template": "Bonjour,\n\nVous trouverez les deux aquarelles du {date} en pièces jointes.\n",
+    "smtp_host": "",
+    "smtp_port": 587,
+    "attachment": "social"
+  }
+}

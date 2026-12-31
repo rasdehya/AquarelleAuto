@@ -1,0 +1,200 @@
+# Décisions techniques — options envisagées et refusées
+
+## Cadrage confirmé avec l'utilisateur
+- Toutes les valeurs réglables dans l'écran Paramètres ont des **valeurs par défaut
+  provisoires dans `config.json`** (coordonnées de découpe, redimensionnement 1600 px,
+  nettoyage des bords 12 px, Niveaux neutres, JPEG 90, etc.). Elles sont à ajuster
+  dans Paramètres avant la première exécution réelle ; le code ne contient aucune
+  valeur métier en dur, il ne lit que `config.json` (restauration des défauts via
+  `config.defaults.json`, copie d'origine jamais modifiée par l'interface).
+- Priorité donnée à la structure, à la logique et au fonctionnement testable ici.
+
+## Choix retenus
+- **Python + Flask + Pillow**, front-end JavaScript vanilla (aucun build).
+  Serveur écoutant uniquement sur `127.0.0.1` (refus explicite de tout autre hôte).
+- **JSON** pour la configuration (bibliothèque standard, pas de dépendance YAML).
+- **Étapes en modules indépendants** (`aquarelle/steps/`) orchestrées par un
+  contrôleur d'état (`pipeline.py`) persistant dans `state.json`
+  (la pause de validation et la session manuelle survivent à un redémarrage).
+- Journalisation complète dans `logs/pipeline.log` (début, fin, erreur de chaque étape).
+
+## Options refusées
+| Option envisagée | Raison du refus |
+|---|---|
+| Swift / code natif macOS | Exclu par le cahier des charges : Python + web portable. |
+| FastAPI | Une seule page locale mono-utilisateur : Flask suffit, moins de surface. |
+| HTMX / framework front | JavaScript vanilla + `fetch` couvre le polling d'état ; rien à builder. |
+| Publication Facebook/Instagram automatique par défaut | L'API Meta officielle exige un compte professionnel et une application validée par Meta. Aucun bricolage fragile (automatisation du navigateur, identifiants en clair) : le mode par défaut est la **préparation semi-manuelle** (JPEG + légende prêts à poster). Le mode `meta_api` lève une erreur claire tant qu'il n'a pas été configuré/vérifié sur le Mac. |
+| Envoi de mail réel par défaut | Mode par défaut `preparation` : un brouillon `.eml` est écrit dans le dossier de session, les pièces jointes vérifiables, rien n'est envoyé. |
+| Secrets (mots de passe/tokens) dans `config.json` | Interdit : variables d'environnement uniquement (`MAIL_PASSWORD`, `MAIL_USER`, `META_ACCESS_TOKEN`, `META_PAGE_ID`). |
+| Commande Image Capture inventée dans le code | Non vérifiable depuis cette machine (Mac `192.168.1.20` injoignable au démarrage). La commande se renseigne dans Paramètres > Scan après vérification sur le Mac ; sans elle, le scan réel échoue avec un message explicite plutôt que d'échouer en silence. |
+| Réutiliser les fichiers retouchés en mémoire après correction manuelle | Refusé explicitement : après « J'ai corrigé dans Photoshop… », les fichiers sont **relus depuis le disque** (dimensions, taille, empreinte) — vérifié par test automatisé. |
+| Écoute limitée à 127.0.0.1 | **Écarté sur demande explicite de l'utilisateur (2026-12-30)** : `app.host = 0.0.0.0` dans `config.json`, pour accéder à l'app depuis le réseau local. Conséquence assumée : l'application n'a pas d'authentification, tout poste du LAN peut ouvrir les écrans, lancer les étapes et modifier les paramètres — à réserver à un réseau de confiance. `run.py` refuse toujours tout autre hôte que `127.0.0.1`/`0.0.0.0` et affiche un avertissement explicite. |
+
+## Points à vérifier sur le Mac cible (192.168.1.20, utilisateur `bruno`)
+Relevé en lecture seule par SSH le 2026-12-30 :
+- **macOS 13.7.8** (build 22H730), Intel (`x86_64`), iMac « iMac-de-Bruno ».
+- **Photoshop 2022 (version 23.5.1)** → `photoshop.app_name` réglé sur
+  « Adobe Photoshop 2022 » dans `config.json`.
+- **Python** : seul `/usr/bin/python3` 3.9.6 (outils CLT, pip 3 21.2.4) ; ni autre
+  Python, ni Homebrew. Le code évite toute syntaxe ≥ 3.10 ; `pip` doit résoudre des
+  versions compatibles Python 3.9 pour Flask/Pillow (à confirmer à l'installation sur le Mac).
+- **Scan** : aucun binaire `imagcapture` dans le PATH ni `/usr/bin`/`/usr/sbin`
+  (seul `screencapture` est présent) ; Image Capture.app est bien installée
+  (`/System/Applications`). Pilotes ICA présents : Canon IJScanner2/4/6, EPSON Scanner.
+- **Scanners configurés** : la liste des imprimantes/scanners de macOS est **vide**
+  au moment du relevé — modèle et connexion du scanner restent à confirmer.
+
+Reste à vérifier sur place :
+1. Niveaux du ExtendScript (`scripts/photoshop_retouche.jsx`) : recherche web
+   experte du 2026-12-30 (skill `photoshop-scripting` créé) — les Niveaux passent
+   par l'API DOM documentée `ArtLayer.adjustLevels` (valeurs bornées 0..253),
+   `DialogModes.NO` pendant le traitement, et un wrapper AppleScript
+   `with timeout of 900 seconds` + `$.evalFile(decodeURI(...))` (cause des
+   erreurs -1712 précédentes). **Validé sur la cible le 2026-12-30** : test
+   réel Photoshop 2022 → PNG 1576×2262 conformes ; Niveaux non neutres
+   temporaires (20/240 → 10/250) appliqués (empreinte modifiée), puis
+   paramètres restaurés aux défauts neutres.
+2. ~~Moyen réel de déclencher le scan~~ **Résolu le 2026-12-30** : pas de
+   binaire `imagcapture` sur la machine et GUI scripting d'Image Capture bloqué
+   (`osascript` sans accès assistive, -1728 ; voie aussi fragile). Le scan passe
+   par **ImageCaptureCore via `pneuma-pagescan`** (même framework qu'Image
+   Capture), en sous-processus (thread principal requis sous macOS) :
+   EPSON Perfection V37/V370 détectée en flatbed, scan physique validé
+   (2550×3510 px à 300 DPI, contenu réel), puis chaîne complète
+   scan→découpe→Photoshop exécutée de bout en bout jusqu'à la pause Preview.
+   Écart assumé : résolution issue de la configuration, pas des défauts GUI
+   d'Image Capture. `scan.command` reste prioritaire si renseignée.
+3. Coordonnées réelles de découpe, DPI et dimensions de page → écran Paramètres.
+
+## Connexion à distance — passerelle SSH (travail hors du réseau local)
+
+Le laptop de développement est **hors du réseau local** du Mac : accès direct
+(`ssh bruno@192.168.1.20`, HTTP LAN) → `No route to host`. Le chemin validé le
+2026-12-30 passe par la passerelle (`serverfontenay.duckdns.org`), en deux sauts :
+
+1. Laptop → passerelle :
+   `ssh -p 7722 remi@serverfontenay.duckdns.org`
+   (clé du laptop : `~/.ssh/id_ed25519`, `IdentitiesOnly=yes`).
+2. Passerelle → Mac (depuis une session sur la passerelle) :
+   `ssh -o IdentitiesOnly=yes -i ~/.ssh/laptop/id_ed25519 bruno@192.168.1.20`
+   (la clé `laptop` vit **sur la passerelle**, chez `remi`).
+
+Accès navigateur par redirection de port (tunnel SSH détaché, lancé depuis le
+laptop, port local **5000**). La forme qui tient est le saut complet
+`ProxyJump` — le HTTP est alors servi en **localhost sur le Mac**, pas en TCP
+direct passerelle→Mac:5000 :
+
+```bash
+nohup ssh -N -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 \
+  -o ServerAliveInterval=10 -o ServerAliveCountMax=6 -o TCPKeepAlive=yes \
+  -o ExitOnForwardFailure=yes -o ConnectTimeout=20 \
+  -o ProxyJump="remi@serverfontenay.duckdns.org:7722" \
+  -L 5000:127.0.0.1:5000 bruno@192.168.1.20 \
+  > /tmp/opencode/tunnel5000.log 2>&1 &
+echo $! > /tmp/opencode/tunnel5000.pid
+```
+
+Puis ouvrir `http://127.0.0.1:5000` dans le navigateur du laptop
+(chaîne : `laptop:5000 ← tunnel SSH → passerelle:7722 → SSH Mac:22 →
+127.0.0.1:5000 sur le Mac` ; le tunnel n’écoute qu’en `127.0.0.1` sur le laptop).
+La forme directe (`-L 5000:192.168.1.20:5000` jusqu’à la passerelle) a paru
+rapide puis est devenue intermittente le 2026-12-30 : ping passerelle→Mac
+~208 ms, `curl passerelle→Mac:5000` tantôt timeout (10 s) tantôt OK, tunnels
+directs perdant leurs canaux après 1-3 min, alors que le SSH passerelle→Mac
+et le `/health` en localhost sur le Mac répondaient à chaque essai frais.
+Contrepartie du `ProxyJump` : lent sur les grosses images (page brute de
+13,4 Mo mesurée en 41 s le 2026-12-30, mais complète ; `/health` et
+`/preview` en ~0,3-3,5 s). Le navigateur peut donc sembler mouliner pendant
+le chargement des images de la Preview : attendre la fin avant de retenter.
+Ne pas lancer le tunnel avec l’outil d’arrière-plan à délai court : il l’a
+coupé après 30 s ; `nohup … &` ci-dessus est la forme qui persiste.
+Le PID et le journal sont éphémères (`/tmp/opencode/tunnel5000.pid|.log`) :
+vérifier, ne pas présumer.
+
+Déploiement/rsync et SSH depuis le laptop en un saut logique via `ProxyJump`
+(clé du laptop acceptée par le Mac, validé le 2026-12-30) :
+
+```bash
+ssh -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 \
+  -o ProxyJump="remi@serverfontenay.duckdns.org:7722" bruno@192.168.1.20
+rsync -az -e 'ssh -p 7722 -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 \
+  -o ProxyJump="remi@serverfontenay.duckdns.org:7722"' <fichiers> \
+  bruno@192.168.1.20:/Users/bruno/opt/ScanAUto/
+```
+
+Vérification après (re)lancement du tunnel — toujours la tester complète, pas
+un seul `/health` (un premier tunnel a paru bon puis perdu ses canaux :
+`channel … open failed: connect failed: Connection timed out` dans
+`tunnel5000.log`, navigateur qui mouline) :
+
+```bash
+curl -s http://127.0.0.1:5000/health   # {"ok":true}
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/preview  # 200
+# + charger les images /media/... de la Preview jusqu'au bout (en ProxyJump,
+# la page brute de 13,4 Mo a pris 41 s le 2026-12-30 : lent ne veut pas dire bloqué)
+```
+
+Le keepalive à 10 s compte : avec 30 s, un tunnel a perdu ses canaux après
+~2 min malgré un processus vivant (observé le 2026-12-30 ; à 10 s, stable
+après 45 s d’attente vérifiées). Si le navigateur mouline : regarder `tunnel5000.log` ; en cas de
+`Connection timed out` sur les canaux, tuer le tunnel
+(`kill "$(cat /tmp/opencode/tunnel5000.pid)"`), le relancer comme ci-dessus,
+puis Ctrl+F5 dans le navigateur. Un SSH frais passerelle→Mac qui répond
+(`hostname` + `/health` sur le Mac) avec un tunnel local muet désigne le
+tunnel, pas le Mac. Aucun secret ne figure ici : uniquement adresses, ports
+et chemins de clés.
+
+## État au 31 décembre 2026 — délimitation refaite sur page7, filtres gardés
+
+Reprise complète de la délimitation sur le seul scan réel `page7`
+(session Mac `2026-12-30_135539`), par étapes validées au visuel avec
+l’utilisateur. **Ces prototypes ne sont pas encore intégrés** dans
+`aquarelle/steps/crop.py` (qui contient la logique contour précédente,
+avec overlay) ; ils sont conservés dans `/tmp/opencode/` :
+
+- **Étape 1 — carton + ombre** : fond = plateau récent du balayage (moyenne
+  des derniers segments encore “fond”, ré-ancrée à chaque segment de fond),
+  balayage continu bas→haut par colonne. La moyenne globale unique de la
+  tranche droite de 1 cm a été mesurée insuffisante (teinte du fond variable
+  selon la position : faux déclenchements ~100 px sous le carton 2).
+  Médianes retenues : bas carton 2 y=3110, haut carton 2 y=1800, bas carton 1 y=1740.
+- **Étape 2 — ombre franche retirée** : tranches parallèles de 5 px depuis le
+  bord extérieur, ombre = tranche à >15 % de pixels sombres (<170), arrêt à la
+  première tranche propre (≤10 %), entrée dans l’ombre exigée dans les
+  40 premiers px (sinon bord inchangé — sinon le dessin lui-même, sombre,
+  serait pris pour de l’ombre). Bas carton 1 : 1740→1700 ; bas carton 2 : 3110→3080.
+- **Étape 3 — premier papier franc + redressement** : arrêts par tranches de
+  5 px (plateau clair stable), droites ajustées par bord, quadrilatère
+  redressé par carton (`step3_redressement.py`, **version gardée telle
+  quelle**, réajustement ultérieur possible : pente du haut du carton 2
+  encore imparfaite, dessin non coupé). Haut/gauche du carton 1 toujours au
+  cadre du scan (nettoyage du cadre : étape ultérieure).
+
+**Anti-poussière — variantes toutes conservées, défaut réglable** :
+comparatif numéroté sur le dessin 1 après Niveaux (original encadré noir n°1 ;
+mes variantes Pillow/OpenCV/inpainting n°2-6 ; Claude n°7 `1_auto` et n°8
+`scipt_nettoyage` du dossier `claude/` ; variantes **7a/7b/7c** et **8a/8b/8c**,
+plus **8d** protection élargie). Mesures : la détection morphologique de
+Claude (blackhat multi-échelle + exclusion des traits) protège le texte
+4-5× mieux que mes méthodes par pixel (n°8 : texte modifié 0,08 %).
+`claude/3_grosses.py` (ShiftMap par composante) est inutilisable sur un
+masque automatique (bloqué >9 min sur des milliers de composantes : tué) —
+conçu pour un petit masque peint à la main. `claude/2_double_scan.py`
+(exige un second scan tourné à 180°) non lancé : pas de second scan.
+Le réglage **« Filtre anti-poussière par défaut »** existe dans Paramètres
+(`photoshop.filtre_poussiere`, défaut `claude_8_nettoyage`) — **le moteur
+n’est pas encore branché dans le pipeline**. `requirements.txt` ajoute
+`numpy` + `opencv-contrib-python-headless` (variantes Claude) : compatibilité
+Python 3.9 du Mac à vérifier/épingler (4.x) à l’intégration.
+
+**Étapes suivantes décidées (code étape par étape, prototype local
+d’abord, intégration ensuite)** : 1) Niveaux par dessin réglables en
+Paramètres (dessin 1 : entrée 80/1,00/240 ; dessin 2 : 80/1,00/230 —
+prototype Pillow validé sur page7) ; 2) anti-poussière (filtre par défaut
+ci-dessus, réglages à figer) ; 3) **aperçu du redimensionnement puis pause
+« donner la main dans Photoshop » avant le resize effectif** (21×14 cm
+tenus dans le cadre, proportionnel, 360 dpi, valeurs réglables ; reprise
+manuelle par relecture depuis le disque, le resize auto ne réécrase pas le
+fichier corrigé) ; 4) resize ; 5) nettoyage des bords (taches/restes sur
+les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.

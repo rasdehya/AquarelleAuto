@@ -1,0 +1,138 @@
+"""Interface web locale (127.0.0.1 uniquement) — 2 écrans décisionnels + Paramètres."""
+import threading
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
+
+from .config_store import CATEGORIES
+from .imaging import metadata
+from .pipeline import Controller
+from .state import STEP_LABELS, STEP_NAMES
+
+HERE = Path(__file__).resolve().parent
+
+
+def create_app(project_root):
+    root = Path(project_root)
+    app = Flask(__name__, template_folder=str(HERE / "templates"), static_folder=str(HERE / "static"))
+    controller = Controller(root)
+    app.config["CONTROLLER"] = controller
+
+    def ctrl():
+        return app.config["CONTROLLER"]
+
+    def run_bg(fn, *args, **kwargs):
+        threading.Thread(target=fn, args=args, kwargs=kwargs, daemon=True).start()
+
+    def media_url(path):
+        if not path:
+            return None
+        rel = Path(path).resolve().relative_to(root.resolve())
+        return url_for("media", rel=str(rel))
+
+    @app.get("/media/<path:rel>")
+    def media(rel):
+        target = (root / rel).resolve()
+        allowed_roots = [(root / ctrl().cfg["app"]["work_root"]).resolve(),
+                         (root / ctrl().cfg["app"]["archive_root"]).resolve(),
+                         (root / "exemples").resolve()]
+        if not any(target == r or r in target.parents for r in allowed_roots):
+            abort(403)
+        if not target.exists():
+            abort(404)
+        resp = send_file(target)
+        resp.headers["Cache-Control"] = "no-store"  # preview relue depuis le disque
+        return resp
+
+    @app.get("/")
+    def index():
+        snap = ctrl().state.snapshot()
+        return render_template("index.html", steps=STEP_NAMES, labels=STEP_LABELS, snap=snap)
+
+    @app.get("/preview")
+    def preview():
+        snap = ctrl().state.snapshot()
+        page_path = snap["artifacts"].get("page")
+        snap["artifacts"]["page_url"] = media_url(page_path)
+        snap["artifacts"]["page_meta"] = metadata(page_path) if page_path and Path(page_path).exists() else None
+        contours_path = snap["artifacts"].get("contours")
+        snap["artifacts"]["contours_url"] = media_url(contours_path) if contours_path and Path(contours_path).exists() else None
+        snap["artifacts"]["contours_meta"] = metadata(contours_path) if contours_path and Path(contours_path).exists() else None
+        for img in snap["artifacts"]["images"]:
+            img["decoupe_url"] = media_url(img.get("decoupe"))
+            img["retouchee_url"] = media_url(img.get("retouchee"))
+        return render_template("preview.html", snap=snap)
+
+    @app.get("/parametres")
+    def settings():
+        cfg = ctrl().cfg
+        cats = []
+        for cat in CATEGORIES:
+            cats.append({"name": cat, "fields": ctrl().cfg_store.schema_for(cat)})
+        return render_template("settings.html", categories=cats, last_test=ctrl().state.snapshot().get("last_test"))
+
+    @app.get("/api/status")
+    def api_status():
+        return jsonify(ctrl().state.snapshot())
+
+    @app.post("/api/start")
+    def api_start():
+        run_bg(ctrl().start_chain)
+        return jsonify({"ok": True})
+
+    @app.post("/api/validate")
+    def api_validate():
+        run_bg(ctrl().validate_chain)
+        return jsonify({"ok": True})
+
+    @app.post("/api/manual")
+    def api_manual():
+        return jsonify(ctrl().start_manual())
+
+    @app.post("/api/manual-done")
+    def api_manual_done():
+        run_bg(ctrl().validate_chain, True)
+        return jsonify({"ok": True})
+
+    @app.post("/api/abandon")
+    def api_abandon():
+        return jsonify(ctrl().abandon())
+
+    @app.post("/api/retry/<step>")
+    def api_retry(step):
+        if step not in STEP_NAMES:
+            abort(404)
+        run_bg(ctrl().retry_step, step)
+        return jsonify({"ok": True})
+
+    @app.post("/api/test/<step>")
+    def api_test(step):
+        return jsonify(ctrl().test_step(step))
+
+    @app.post("/api/settings/<category>/save")
+    def api_settings_save(category):
+        if category not in CATEGORIES:
+            abort(404)
+        try:
+            ctrl().cfg_store.update_category(category, request.get_json(force=True) or {})
+            ctrl()._reload_cfg()
+            return jsonify({"ok": True})
+        except ValueError as e:
+            return jsonify({"ok": False, "error": str(e)}), 400
+
+    @app.post("/api/settings/<category>/restore")
+    def api_settings_restore(category):
+        if category not in CATEGORIES:
+            abort(404)
+        try:
+            ctrl().cfg_store.restore_category(category)
+            ctrl()._reload_cfg()
+            return jsonify({"ok": True})
+        except (ValueError, FileNotFoundError) as e:
+            return jsonify({"ok": False, "error": str(e)}), 400
+
+    @app.get("/health")
+    def health():
+        return jsonify({"ok": True})
+
+    return app

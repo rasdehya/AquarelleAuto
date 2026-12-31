@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Paramètres</h1>
+<p>Une catégorie par étape. « Tester cette étape » rejoue l'étape seule sur un fichier
+d'exemple — aucun envoi réel pendant un test.</p>
+{% if last_test %}<p>Dernier test : <strong>{{ last_test.step }}</strong> — {{ last_test.status }} — {{ last_test.message }}</p>{% endif %}
+{% for cat in categories %}
+<section>
+  <h2>{{ cat.name }}</h2>
+  <form id="form-{{ cat.name }}">
+  {% for path, typ, label, desc, lo, hi, opts, val in cat.fields %}
+    <label>{{ label }}<br>
+    {% if typ == 'select' %}
+      <select name="{{ path }}">{% for o in opts %}<option {% if o == val %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+    {% elif typ == 'textarea' %}
+      <textarea name="{{ path }}" rows="3" cols="60">{{ val }}</textarea>
+    {% elif typ == 'range' %}
+      <input type="range" name="{{ path }}" min="{{ lo }}" max="{{ hi }}" value="{{ val }}"> <output>{{ val }}</output>
+    {% else %}
+      <input type="{{ 'number' if typ in ('int',) else 'text' }}" name="{{ path }}" value="{{ val }}" {% if lo is not none %}min="{{ lo }}" max="{{ hi }}"{% endif %}>
+    {% endif %}
+    </label> <small>{{ desc }}</small><br>
+  {% endfor %}
+    <button type="submit">Enregistrer</button>
+    <button type="button" data-restore="{{ cat.name }}">Restaurer les valeurs par défaut</button>
+    <button type="button" data-test="{{ cat.name }}">Tester cette étape</button>
+    <span class="form-msg" id="msg-{{ cat.name }}"></span>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => r.nextElementSibling.textContent = r.value);
+document.querySelectorAll('form[id^=form-]').forEach(f => f.onsubmit = async e => {
+  e.preventDefault();
+  const cat = f.id.replace('form-', '');
+  const body = {};
+  new FormData(f).forEach((v, k) => body[k] = v);
+  const r = await postJSON('/api/settings/' + cat + '/save', body);
+  showMsg('msg-' + cat, r.ok ? 'Enregistré.' : (r.error || 'Erreur'), r.ok);
+});
+document.querySelectorAll('[data-restore]').forEach(b => b.onclick = async () => {
+  const r = await postJSON('/api/settings/' + b.dataset.restore + '/restore');
+  showMsg('msg-' + b.dataset.restore, r.ok ? 'Valeurs par défaut restaurées.' : (r.error || 'Erreur'), r.ok);
+  if (r.ok) location.reload();
+});
+document.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => {
+  showMsg('msg-' + b.dataset.test, 'Test en cours…');
+  const r = await postJSON('/api/test/' + b.dataset.test);
+  showMsg('msg-' + b.dataset.test, r.ok ? r.message : (r.error || 'Échec du test'), r.ok);
+});
+</script>
+{% endblock %}

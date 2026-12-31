@@ -1,0 +1,5 @@
+Flask>=3.0
+Pillow>=10.0
+pneuma-pagescan==0.1.2; sys_platform == "darwin"
+numpy
+opencv-contrib-python-headless

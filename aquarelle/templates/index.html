@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Lancement</h1>
+<p>État du pipeline : <strong id="pipeline-status">{{ snap.pipeline_status }}</strong>
+{% if snap.session_id %} · session {{ snap.session_id }}{% endif %}</p>
+<ul id="steps">
+{% for s in steps %}
+  <li data-step="{{ s }}"><strong>{{ labels[s] }}</strong> ·
+    <span class="st">{{ snap.steps[s].status }}</span>
+    <span class="msg">{{ snap.steps[s].message or '' }}</span>
+    <button class="retry" data-step="{{ s }}" hidden>Relancer cette étape</button></li>
+{% endfor %}
+</ul>
+<p id="msg"></p>
+<button id="start">Démarrer le scan</button>
+<p><a href="{{ url_for('preview') }}">Aller à l'écran Preview</a></p>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('start').onclick = async () => {
+  showMsg('msg', 'Scan, découpe et retouche en cours…');
+  await postJSON('/api/start');
+};
+document.querySelectorAll('.retry').forEach(b => b.onclick = async () => {
+  await postJSON('/api/retry/' + b.dataset.step);
+});
+async function poll() {
+  const s = await (await fetch('/api/status')).json();
+  document.getElementById('pipeline-status').textContent = s.pipeline_status;
+  document.querySelectorAll('#steps li').forEach(li => {
+    const st = s.steps[li.dataset.step];
+    li.querySelector('.st').textContent = st.status;
+    li.querySelector('.msg').textContent = st.message || '';
+    li.querySelector('.retry').hidden = st.status !== 'echec';
+  });
+  if (s.pipeline_status === 'error') showMsg('msg', 'Une étape a échoué — relancez-la individuellement ci-dessus.', false);
+  if (s.pipeline_status === 'paused_validation') showMsg('msg', 'En pause : ouvrez l\'écran Preview pour valider.');
+  if (s.pipeline_status === 'done') showMsg('msg', 'Pipeline terminé.');
+}
+poll(); setInterval(() => { if (document.visibilityState === 'visible') poll(); }, 1500);
+</script>
+{% endblock %}

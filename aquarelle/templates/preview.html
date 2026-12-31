@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Preview et validation</h1>
+{% if snap.pipeline_status == 'manual' %}<p class="banner">Session manuelle en cours — corrigez dans Photoshop, puis cliquez « J'ai corrigé dans Photoshop, valider et continuer ». Les fichiers seront relus depuis le disque.</p>{% endif %}
+<p>État : <strong id="pipeline-status">{{ snap.pipeline_status }}</strong>{% if snap.work_dir %} · dossier de travail : <code>{{ snap.work_dir }}</code>{% endif %}</p>
+{% if not snap.artifacts.images %}
+<p>Aucune image pour le moment : lancez le scan depuis l'écran Lancement.</p>
+{% else %}
+{% if snap.artifacts.page_url %}
+<section class="paire">
+  <h2>Scan brut — page entière avant découpe</h2>
+  <figure class="raw">
+    <img src="{{ snap.artifacts.page_url }}" alt="Page scannée brute">
+    <ul class="meta"><li>{{ snap.artifacts.page_meta.width }}×{{ snap.artifacts.page_meta.height }} px · {{ snap.artifacts.page_meta.format }} · {{ snap.artifacts.page_meta.size_bytes }} octets</li></ul>
+  </figure>
+</section>
+{% endif %}
+{% if snap.artifacts.contours_url %}
+<section class="paire">
+  <h2>Lignes de démarcation estimées — <span style="color:#d00">traits rouges</span>, coins jaunes</h2>
+  <p>Chaque trait suit la frontière carton/fond détectée (ombre portée traversée, puis papier) ; la découpe suit exactement ces lignes. Image 1 = carton du haut, image 2 = carton du bas.</p>
+  <figure class="raw">
+    <img src="{{ snap.artifacts.contours_url }}" alt="Page scannée avec les lignes de démarcation estimées">
+    <ul class="meta"><li>{{ snap.artifacts.contours_meta.width }}×{{ snap.artifacts.contours_meta.height }} px · {{ snap.artifacts.contours_meta.format }} · {{ snap.artifacts.contours_meta.size_bytes }} octets</li></ul>
+  </figure>
+</section>
+{% endif %}
+{% for img in snap.artifacts.images %}
+<section class="paire">
+  <h2>Image {{ img.index }}</h2>
+  <div class="pair">
+    <figure>
+      <figcaption><strong>Avant</strong> — brut découpé</figcaption>
+      <img src="{{ img.decoupe_url }}" alt="Image {{ img.index }} avant retouche">
+      <ul class="meta">
+        <li>{{ img.decoupe_meta.width if img.decoupe_meta else '—' }}×{{ img.decoupe_meta.height if img.decoupe_meta else '—' }} px · {{ img.decoupe_meta.format if img.decoupe_meta else '—' }} · {{ img.decoupe_meta.size_bytes if img.decoupe_meta else '—' }} octets</li>
+      </ul>
+    </figure>
+    <figure>
+      <figcaption><strong>Après</strong> — retouché</figcaption>
+      <img src="{{ img.retouchee_url }}" alt="Image {{ img.index }} après retouche">
+      <ul class="meta">
+        <li>{{ img.retouchee_meta.width if img.retouchee_meta else '—' }}×{{ img.retouchee_meta.height if img.retouchee_meta else '—' }} px · {{ img.retouchee_meta.format if img.retouchee_meta else '—' }} · {{ img.retouchee_meta.size_bytes if img.retouchee_meta else '—' }} octets</li>
+      </ul>
+    </figure>
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+<p id="msg"></p>
+<button id="validate">Valider</button>
+<button id="manual">Prendre la main dans Photoshop</button>
+<button id="manual-done" {% if snap.pipeline_status != 'manual' %}hidden{% endif %}>J'ai corrigé dans Photoshop, valider et continuer</button>
+<button id="abandon">Abandonner cette session</button>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('validate').onclick = async () => { showMsg('msg', 'Export, publication et mail en cours…'); await postJSON('/api/validate'); };
+document.getElementById('manual').onclick = async () => { const r = await postJSON('/api/manual'); showMsg('msg', r.ok ? 'Session manuelle en cours.' : r.error, r.ok); location.reload(); };
+document.getElementById('manual-done').onclick = async () => { showMsg('msg', 'Relecture des fichiers depuis le disque, puis export…'); await postJSON('/api/manual-done'); };
+document.getElementById('abandon').onclick = async () => { await postJSON('/api/abandon'); showMsg('msg', 'Session abandonnée : rien publié ni envoyé.'); };
+// Rafraîchissement uniquement si l'état a réellement changé (statut, session
+// manuelle ou empreinte des fichiers) — jamais périodiquement.
+function fingerprint(s) {
+  return JSON.stringify([
+    s.pipeline_status, s.manual, s.session_id, s.artifacts.page, s.artifacts.contours,
+    (s.artifacts.images || []).map(i => [
+      i.decoupe_meta && i.decoupe_meta.sha256,
+      i.retouchee_meta && i.retouchee_meta.sha256,
+      i.archive, i.social
+    ])
+  ]);
+}
+const initial = fingerprint({{ snap|tojson }});
+setInterval(async () => {
+  if (document.visibilityState !== 'visible') return;
+  try {
+    const s = await (await fetch('/api/status')).json();
+    if (fingerprint(s) !== initial) location.reload();
+  } catch (e) { /* serveur temporairement injoignable : on réessaiera au prochain passage */ }
+}, 2000);
+</script>
+{% endblock %}
