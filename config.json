@@ -43,7 +43,6 @@
     "edge_min_contrast": 6.0
   },
   "photoshop": {
-    "mode": "local",
     "app_name": "Adobe Photoshop 2022",
     "target_width_px": 1600,
     "target_height_px": 0,

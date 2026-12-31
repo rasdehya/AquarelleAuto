@@ -247,3 +247,19 @@ les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
 - Dépendance Mac (Python 3.9) : opencv-contrib-python-headless requis pour les
   variantes Claude/FSR — compatibilité 3.9 à épingler si pip résout une 5.x.
 - Tests 7/7 OK (≈ 47 s ; la retouche exécute FSR par défaut sur les pages d'exemple).
+
+## Mise à jour 2026-12-31 (4) — Reprise manuelle : détection de sauvegarde + blocage ; nettoyage
+- Session manuelle : l'état « manual » expose `manual_changed` (via `/api/status` et
+  l'écran Preview), calculé en direct (sha256 des images retouchées relus du disque
+  vs métadonnées stockées ; fichier manquant = modifié, empreinte absente = pas de blocage).
+  La Preview rafraîchit automatiquement à la sauvegarde, le bandeau indique
+  « Sauvegarde détectée » et le bouton « J'ai corrigé… » ne s'active qu'à ce moment.
+- Blocage côté serveur : sans modification détectée, `validate_chain` (manuel) et
+  `/api/manual-done` / `/api/validate` refusent la validation et l'état reste en
+  session manuelle (plus de simple avertissement journalisé puis export quand même).
+  Une correction enregistrée dans Photoshop par-dessus les mêmes fichiers suffit
+  pour débloquer. En session manuelle, « Valider » adopte le même comportement.
+- Nettoyage du code mort lié à Photoshop : `photoshop.mode` supprimé (schéma
+  Paramètres, config.json, config.defaults.json, tests — rien ne le lisait),
+  description « nettoyage Photoshop » de la découpe clarifiée, import inutilisé
+  retiré, README réduit au code et aux fonctionnalités actuels (historique retiré).

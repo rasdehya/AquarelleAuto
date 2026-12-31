@@ -2,7 +2,7 @@
 import hashlib
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 
 def sha256_of(path):

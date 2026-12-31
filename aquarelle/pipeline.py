@@ -129,8 +129,21 @@ class Controller:
             artifacts = snap["artifacts"]
             work_dir = Path(snap["work_dir"])
             date = snap["date"]
-            if from_manual:
-                self._reload_from_disk(artifacts)  # consigne critique, voir plus bas
+            manual_mode = from_manual or snap["pipeline_status"] == "manual"
+            if manual_mode:
+                try:
+                    decisions = self._changed_files(artifacts)
+                    if decisions and all(d is False for d in decisions):
+                        msg = ("Aucune modification détectée dans les images retouchées : "
+                               "enregistrez la correction dans Photoshop avant de valider.")
+                        self.logger.warning("%s", msg)
+                        return {"ok": False, "error": msg}
+                    if any(d is None for d in decisions):
+                        self.logger.warning("Empreinte de référence manquante pour une image — validation non bloquée.")
+                    self._reload_from_disk(artifacts)  # consigne critique, voir plus bas
+                except Exception as e:
+                    self.logger.error("Relecture disque après correction manuelle impossible : %s", e)
+                    return {"ok": False, "error": str(e)}
             exports = []
             try:
                 self.state.set_step("export", EN_COURS)
@@ -159,6 +172,33 @@ class Controller:
             return {"ok": True, "status": "done"}
         finally:
             self._run_lock.release()
+
+    def _changed_files(self, artifacts):
+        """True/False par image retouchée : fichier modifié depuis les métadonnées
+        stockées (sha256 relu du disque comparé à celui d'avant correction) ;
+        None si pas d'empreinte de référence (impossible de comparer).
+        Un fichier manquant compte comme modifié."""
+        results = []
+        for img in artifacts["images"]:
+            p = Path(img["retouchee"])
+            if not p.exists():
+                results.append(True)
+                continue
+            old = img.get("retouchee_meta") or {}
+            if not old.get("sha256"):
+                results.append(None)
+                continue
+            results.append(metadata(p)["sha256"] != old["sha256"])
+        return results
+
+    def manual_changed(self):
+        """En session manuelle : True si au moins une image a été enregistrée depuis
+        le disque (sinon False) ; None hors session manuelle."""
+        snap = self.state.snapshot()
+        if snap["pipeline_status"] != "manual":
+            return None
+        decisions = self._changed_files(snap["artifacts"])
+        return any(d is not False for d in decisions)
 
     def _reload_from_disk(self, artifacts):
         """Recharge les fichiers retouchés DEPUIS LE DISQUE après correction manuelle.

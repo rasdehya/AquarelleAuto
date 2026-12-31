@@ -21,7 +21,6 @@ class PipelineTest(unittest.TestCase):
         # forcer la simulation : déterministe, sans scanner ni Photoshop
         self.ctrl = Controller(self.tmp)
         self.ctrl.cfg_store.update_category("scan", {"mode": "simulation"})
-        self.ctrl.cfg_store.update_category("photoshop", {"mode": "local"})
         self.ctrl._reload_cfg()
 
     def tearDown(self):
@@ -51,6 +50,25 @@ class PipelineTest(unittest.TestCase):
         work = Path(snap["work_dir"])
         self.assertEqual(len(list((work / "publication").glob("*_publication.txt"))), 2)
         self.assertTrue(list((work / "mail").glob("*.eml")))
+
+    def test_manual_blocks_without_change_then_unblocks(self):
+        self.assertTrue(self.ctrl.start_chain()["ok"])
+        self.assertIsNone(self.ctrl.manual_changed())  # pas en session manuelle
+        self.assertTrue(self.ctrl.start_manual()["ok"])
+        self.assertFalse(self.ctrl.manual_changed())  # rien d'enregistré dans Photoshop
+        r = self.ctrl.validate_chain(from_manual=True)
+        self.assertFalse(r["ok"])
+        self.assertIn("modification", r["error"].lower())
+        self.assertEqual(self.ctrl.state.snapshot()["pipeline_status"], "manual")
+        # « sauvegarde Photoshop » : modification du fichier sur le disque
+        snap = self.ctrl.state.snapshot()
+        target = Path(snap["artifacts"]["images"][0]["retouchee"])
+        with Image.open(target) as im:
+            im.convert("RGB").resize((800, 600)).save(target)
+        self.assertTrue(self.ctrl.manual_changed())
+        r = self.ctrl.validate_chain(from_manual=True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(self.ctrl.state.snapshot()["pipeline_status"], "done")
 
     def test_manual_reload_from_disk(self):
         self.assertTrue(self.ctrl.start_chain()["ok"])
@@ -148,6 +166,22 @@ class PipelineTest(unittest.TestCase):
         r = self.ctrl.test_step("mail")  # test : jamais d'envoi réel
         self.assertTrue(r["ok"], r)
         self.assertIn(".eml", r["message"])
+
+    def test_web_manual_done_blocked_until_save(self):
+        self.assertTrue(self.ctrl.start_chain()["ok"])
+        self.assertTrue(self.ctrl.start_manual()["ok"])
+        from aquarelle.web import create_app
+        client = create_app(self.tmp).test_client()
+        r = client.post("/api/manual-done")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(r.get_json()["ok"])
+        s = client.get("/api/status").get_json()
+        self.assertFalse(s["manual_changed"])
+        target = Path(self.ctrl.state.snapshot()["artifacts"]["images"][0]["retouchee"])
+        with Image.open(target) as im:
+            im.convert("RGB").resize((800, 600)).save(target)
+        s = client.get("/api/status").get_json()
+        self.assertTrue(s["manual_changed"])
 
     def test_web_pages_and_settings_api(self):
         from aquarelle.web import create_app

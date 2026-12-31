@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block body %}
 <h1>Preview et validation</h1>
-{% if snap.pipeline_status == 'manual' %}<p class="banner">Session manuelle en cours — corrigez dans Photoshop, puis cliquez « J'ai corrigé dans Photoshop, valider et continuer ». Les fichiers seront relus depuis le disque.</p>{% endif %}
+{% if snap.pipeline_status == 'manual' %}{% if snap.manual_changed %}<p class="banner banner-ok">Sauvegarde détectée sur les images — vous pouvez cliquer « J'ai corrigé dans Photoshop, valider et continuer ».</p>{% else %}<p class="banner">En attente d'une sauvegarde dans Photoshop (aucune modification détectée pour l'instant). Le bouton « J'ai corrigé… » s'active dès qu'une image est enregistrée.</p>{% endif %}{% endif %}
 <p>État : <strong id="pipeline-status">{{ snap.pipeline_status }}</strong>{% if snap.work_dir %} · dossier de travail : <code>{{ snap.work_dir }}</code>{% endif %}</p>
 {% if not snap.artifacts.images %}
 <p>Aucune image pour le moment : lancez le scan depuis l'écran Lancement.</p>
@@ -66,20 +66,20 @@
 <p id="msg"></p>
 <button id="validate">Valider</button>
 <button id="manual">Prendre la main dans Photoshop</button>
-<button id="manual-done" {% if snap.pipeline_status != 'manual' %}hidden{% endif %}>J'ai corrigé dans Photoshop, valider et continuer</button>
+<button id="manual-done" {% if snap.pipeline_status != 'manual' %}hidden{% elif not snap.manual_changed %}disabled{% endif %}>J'ai corrigé dans Photoshop, valider et continuer</button>
 <button id="abandon">Abandonner cette session</button>
 {% endblock %}
 {% block scripts %}
 <script>
-document.getElementById('validate').onclick = async () => { showMsg('msg', 'Export, publication et mail en cours…'); await postJSON('/api/validate'); };
+document.getElementById('validate').onclick = async () => { const r = await postJSON('/api/validate'); showMsg('msg', r.ok ? 'Export, publication et mail en cours…' : r.error, r.ok); };
 document.getElementById('manual').onclick = async () => { const r = await postJSON('/api/manual'); showMsg('msg', r.ok ? 'Session manuelle en cours.' : r.error, r.ok); location.reload(); };
-document.getElementById('manual-done').onclick = async () => { showMsg('msg', 'Relecture des fichiers depuis le disque, puis export…'); await postJSON('/api/manual-done'); };
+document.getElementById('manual-done').onclick = async () => { const r = await postJSON('/api/manual-done'); showMsg('msg', r.ok ? 'Relecture des fichiers depuis le disque, puis export…' : r.error, r.ok); };
 document.getElementById('abandon').onclick = async () => { await postJSON('/api/abandon'); showMsg('msg', 'Session abandonnée : rien publié ni envoyé.'); };
 // Rafraîchissement uniquement si l'état a réellement changé (statut, session
 // manuelle ou empreinte des fichiers) — jamais périodiquement.
 function fingerprint(s) {
   return JSON.stringify([
-    s.pipeline_status, s.manual, s.session_id, s.artifacts.page, s.artifacts.contours,
+    s.pipeline_status, s.manual, s.session_id, s.manual_changed, s.artifacts.page, s.artifacts.contours,
     (s.artifacts.images || []).map(i => [
       i.decoupe_meta && i.decoupe_meta.sha256,
       i.niveaux_meta && i.niveaux_meta.sha256,

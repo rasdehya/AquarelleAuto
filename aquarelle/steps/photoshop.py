@@ -1,10 +1,10 @@
 """Étape 3 — Retouche (locale, Python/Pillow).
 
-Le flux automatique n'appelle PLUS Adobe Photoshop : la retouche est faite
-localement (redimensionnement, nettoyage des bords, niveaux). Photoshop
-(l'application) n'intervient que via le bouton « Prendre la main dans
-Photoshop » de la Preview (voir open_manual), puis les fichiers sont relus
-depuis le disque à la validation (voir pipeline.py).
+La retouche automatique est faite localement (redimensionnement, nettoyage
+des bords, niveaux par image, anti-poussière). Photoshop (l'application)
+n'intervient que via le bouton « Prendre la main dans Photoshop » de la
+Preview (voir open_manual), puis les fichiers sont relus depuis le disque à
+la validation (voir pipeline.py).
 """
 import platform
 import subprocess

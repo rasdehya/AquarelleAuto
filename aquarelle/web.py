@@ -2,7 +2,7 @@
 import threading
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Flask, abort, jsonify, render_template, request, send_file, url_for
 
 from .config_store import CATEGORIES
 from .imaging import metadata
@@ -30,6 +30,12 @@ def create_app(project_root):
         rel = Path(path).resolve().relative_to(root.resolve())
         return url_for("media", rel=str(rel))
 
+    def with_manual_status(snap):
+        changed = ctrl().manual_changed()
+        if changed is not None:  # hors session manuelle : clé absente (rien à surveiller)
+            snap["manual_changed"] = changed
+        return snap
+
     @app.get("/media/<path:rel>")
     def media(rel):
         target = (root / rel).resolve()
@@ -51,7 +57,7 @@ def create_app(project_root):
 
     @app.get("/preview")
     def preview():
-        snap = ctrl().state.snapshot()
+        snap = with_manual_status(ctrl().state.snapshot())
         page_path = snap["artifacts"].get("page")
         # Scan brut : seules les métadonnées de la page sont affichées à côté de l'overlay.
         snap["artifacts"]["page_meta"] = metadata(page_path) if page_path and Path(page_path).exists() else None
@@ -75,15 +81,24 @@ def create_app(project_root):
 
     @app.get("/api/status")
     def api_status():
-        return jsonify(ctrl().state.snapshot())
+        return jsonify(with_manual_status(ctrl().state.snapshot()))
 
     @app.post("/api/start")
     def api_start():
         run_bg(ctrl().start_chain)
         return jsonify({"ok": True})
 
+    def manual_block_response():
+        snap = ctrl().state.snapshot()
+        if snap["pipeline_status"] == "manual" and ctrl().manual_changed() is False:
+            return {"ok": False, "error": "Aucune modification détectée dans les images retouchées : enregistrez la correction dans Photoshop avant de valider."}, 400
+        return None
+
     @app.post("/api/validate")
     def api_validate():
+        blocked = manual_block_response()
+        if blocked:
+            return jsonify(blocked[0]), blocked[1]
         run_bg(ctrl().validate_chain)
         return jsonify({"ok": True})
 
@@ -93,6 +108,12 @@ def create_app(project_root):
 
     @app.post("/api/manual-done")
     def api_manual_done():
+        snap = ctrl().state.snapshot()
+        if snap["pipeline_status"] != "manual":
+            return jsonify({"ok": False, "error": "« J'ai corrigé… » n'est disponible qu'en session manuelle."}), 400
+        blocked = manual_block_response()
+        if blocked:
+            return jsonify(blocked[0]), blocked[1]
         run_bg(ctrl().validate_chain, True)
         return jsonify({"ok": True})
 
