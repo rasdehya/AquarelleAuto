@@ -10,7 +10,7 @@ from pathlib import Path
 
 STEP_NAMES = ["scan", "decoupe", "photoshop", "export", "publication", "mail"]
 STEP_LABELS = {
-    "scan": "Numérisation", "decoupe": "Découpe", "photoshop": "Retouche Photoshop",
+    "scan": "Numérisation", "decoupe": "Découpe", "photoshop": "Retouche",
     "export": "Export", "publication": "Publication", "mail": "Mail",
 }
 EN_ATTENTE, EN_COURS, TERMINE, EN_PAUSE, ECHEC = "en_attente", "en_cours", "termine", "en_pause", "echec"

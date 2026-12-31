@@ -1,17 +1,29 @@
 # Décisions techniques — options envisagées et refusées
 
+## État actuel (vérifié le 2026-12-31, fait foi sur les sections datées ci-dessous)
+- Pipeline : scan (ImageCaptureCore/pagescan, ou modes simulation/test) → découpe
+  `contours` → retouche **locale Pillow** (resize, bords, Niveaux par image,
+  anti-poussière `claude_8_nettoyage`) → pause Preview → export → publication → mail.
+  Adobe Photoshop n'est utilisé que pour la reprise manuelle depuis la Preview.
+  Voir `AGENTS.md` du projet pour la procédure de déploiement Mac et les pièges.
+- Déploiement Mac : **git uniquement** (`git clone`/`git pull`), jamais rsync ;
+  dossier actif `/Users/bruno/opt/AquarelleAuto` (`ScanAUto/` = ancien dossier,
+  ne pas y toucher). Scanner EPSON débranché : tests en mode test
+  (`test_page.png` sur le Mac) ; retour en `auto` seulement quand il est détecté.
+- Aucune validation/publication/envoi sans clic explicite « Valider ».
+
 ## Cadrage confirmé avec l'utilisateur
 - Toutes les valeurs réglables dans l'écran Paramètres ont des **valeurs par défaut
-  provisoires dans `config.json`** (coordonnées de découpe, redimensionnement 1600 px,
-  nettoyage des bords 12 px, Niveaux neutres, JPEG 90, etc.). Elles sont à ajuster
-  dans Paramètres avant la première exécution réelle ; le code ne contient aucune
-  valeur métier en dur, il ne lit que `config.json` (restauration des défauts via
+  dans `config.json`** (coordonnées de découpe, redimensionnement 1600 px,
+  nettoyage des bords 12 px, Niveaux par image 80/1,00/240 et 80/1,00/230,
+  anti-poussière, JPEG 90, etc.) ; le code ne contient aucune valeur métier en
+  dur, il ne lit que `config.json` (restauration des défauts via
   `config.defaults.json`, copie d'origine jamais modifiée par l'interface).
 - Priorité donnée à la structure, à la logique et au fonctionnement testable ici.
 
 ## Choix retenus
 - **Python + Flask + Pillow**, front-end JavaScript vanilla (aucun build).
-  Serveur écoutant uniquement sur `127.0.0.1` (refus explicite de tout autre hôte).
+  Serveur sur `0.0.0.0:5000` sur demande explicite (voir tableau ci-dessous).
 - **JSON** pour la configuration (bibliothèque standard, pas de dépendance YAML).
 - **Étapes en modules indépendants** (`aquarelle/steps/`) orchestrées par un
   contrôleur d'état (`pipeline.py`) persistant dans `state.json`
@@ -27,34 +39,32 @@
 | Publication Facebook/Instagram automatique par défaut | L'API Meta officielle exige un compte professionnel et une application validée par Meta. Aucun bricolage fragile (automatisation du navigateur, identifiants en clair) : le mode par défaut est la **préparation semi-manuelle** (JPEG + légende prêts à poster). Le mode `meta_api` lève une erreur claire tant qu'il n'a pas été configuré/vérifié sur le Mac. |
 | Envoi de mail réel par défaut | Mode par défaut `preparation` : un brouillon `.eml` est écrit dans le dossier de session, les pièces jointes vérifiables, rien n'est envoyé. |
 | Secrets (mots de passe/tokens) dans `config.json` | Interdit : variables d'environnement uniquement (`MAIL_PASSWORD`, `MAIL_USER`, `META_ACCESS_TOKEN`, `META_PAGE_ID`). |
-| Commande Image Capture inventée dans le code | Non vérifiable depuis cette machine (Mac `192.168.1.20` injoignable au démarrage). La commande se renseigne dans Paramètres > Scan après vérification sur le Mac ; sans elle, le scan réel échoue avec un message explicite plutôt que d'échouer en silence. |
+| Commande Image Capture inventée dans le code | Écarté : le scan réel passe par ImageCaptureCore (`pneuma-pagescan`), validé sur EPSON V37/V370. Une commande personnalisée (`scan.command`, `{output}`) reste possible dans Paramètres et prioritaire si renseignée. |
 | Réutiliser les fichiers retouchés en mémoire après correction manuelle | Refusé explicitement : après « J'ai corrigé dans Photoshop… », les fichiers sont **relus depuis le disque** (dimensions, taille, empreinte) — vérifié par test automatisé. |
 | Écoute limitée à 127.0.0.1 | **Écarté sur demande explicite de l'utilisateur (2026-12-30)** : `app.host = 0.0.0.0` dans `config.json`, pour accéder à l'app depuis le réseau local. Conséquence assumée : l'application n'a pas d'authentification, tout poste du LAN peut ouvrir les écrans, lancer les étapes et modifier les paramètres — à réserver à un réseau de confiance. `run.py` refuse toujours tout autre hôte que `127.0.0.1`/`0.0.0.0` et affiche un avertissement explicite. |
 
-## Points à vérifier sur le Mac cible (192.168.1.20, utilisateur `bruno`)
+## Points vérifiés sur le Mac cible (192.168.1.20, utilisateur `bruno`)
 Relevé en lecture seule par SSH le 2026-12-30 :
 - **macOS 13.7.8** (build 22H730), Intel (`x86_64`), iMac « iMac-de-Bruno ».
 - **Photoshop 2022 (version 23.5.1)** → `photoshop.app_name` réglé sur
   « Adobe Photoshop 2022 » dans `config.json`.
 - **Python** : seul `/usr/bin/python3` 3.9.6 (outils CLT, pip 3 21.2.4) ; ni autre
-  Python, ni Homebrew. Le code évite toute syntaxe ≥ 3.10 ; `pip` doit résoudre des
-  versions compatibles Python 3.9 pour Flask/Pillow (à confirmer à l'installation sur le Mac).
+  Python, ni Homebrew. Le code évite toute syntaxe ≥ 3.10 ; les versions pip
+  compatibles Python 3.9 sont installées dans le `.venv` du Mac (Flask, Pillow,
+  numpy, opencv-contrib 4.12 vérifié avec `xphoto`).
 - **Scan** : aucun binaire `imagcapture` dans le PATH ni `/usr/bin`/`/usr/sbin`
   (seul `screencapture` est présent) ; Image Capture.app est bien installée
   (`/System/Applications`). Pilotes ICA présents : Canon IJScanner2/4/6, EPSON Scanner.
-- **Scanners configurés** : la liste des imprimantes/scanners de macOS est **vide**
-  au moment du relevé — modèle et connexion du scanner restent à confirmer.
+- **Scanners configurés** : la liste des imprimantes/scanners de macOS était **vide**
+  au relevé du 2026-12-30 ; l'EPSON V37/V370 a ensuite été détectée via
+  ImageCaptureCore et un scan réel validé. Depuis le 2026-12-31, le scanner est
+  **débranché/non détecté** : chaîne vérifiée en mode test (voir en-tête).
 
-Reste à vérifier sur place :
-1. Niveaux du ExtendScript (`scripts/photoshop_retouche.jsx`) : recherche web
-   experte du 2026-12-30 (skill `photoshop-scripting` créé) — les Niveaux passent
-   par l'API DOM documentée `ArtLayer.adjustLevels` (valeurs bornées 0..253),
-   `DialogModes.NO` pendant le traitement, et un wrapper AppleScript
-   `with timeout of 900 seconds` + `$.evalFile(decodeURI(...))` (cause des
-   erreurs -1712 précédentes). **Validé sur la cible le 2026-12-30** : test
-   réel Photoshop 2022 → PNG 1576×2262 conformes ; Niveaux non neutres
-   temporaires (20/240 → 10/250) appliqués (empreinte modifiée), puis
-   paramètres restaurés aux défauts neutres.
+Points résolus sur place :
+1. ~~Niveaux du ExtendScript~~ **Supprimé le 2026-12-31** : le script
+   `scripts/photoshop_retouche.jsx` et tout pilotage automatique d'Adobe
+   Photoshop ont été retirés ; les Niveaux sont en Pillow local
+   (`apply_levels`, par image). Ne plus chercher de fichier `.jsx` dans le dépôt.
 2. ~~Moyen réel de déclencher le scan~~ **Résolu le 2026-12-30** : pas de
    binaire `imagcapture` sur la machine et GUI scripting d'Image Capture bloqué
    (`osascript` sans accès assistive, -1728 ; voie aussi fragile). Le scan passe
@@ -62,10 +72,11 @@ Reste à vérifier sur place :
    Capture), en sous-processus (thread principal requis sous macOS) :
    EPSON Perfection V37/V370 détectée en flatbed, scan physique validé
    (2550×3510 px à 300 DPI, contenu réel), puis chaîne complète
-   scan→découpe→Photoshop exécutée de bout en bout jusqu'à la pause Preview.
+   scan→découpe→retouche exécutée de bout en bout jusqu'à la pause Preview.
    Écart assumé : résolution issue de la configuration, pas des défauts GUI
    d'Image Capture. `scan.command` reste prioritaire si renseignée.
-3. Coordonnées réelles de découpe, DPI et dimensions de page → écran Paramètres.
+3. Coordonnées de découpe par défaut et dimensions de page (2550×3510 px @300 dpi)
+   réglées dans Paramètres ; la détection `contours` reste le mode par défaut.
 
 ## Connexion à distance — passerelle SSH (travail hors du réseau local)
 
@@ -112,15 +123,20 @@ coupé après 30 s ; `nohup … &` ci-dessus est la forme qui persiste.
 Le PID et le journal sont éphémères (`/tmp/opencode/tunnel5000.pid|.log`) :
 vérifier, ne pas présumer.
 
-Déploiement/rsync et SSH depuis le laptop en un saut logique via `ProxyJump`
-(clé du laptop acceptée par le Mac, validé le 2026-12-30) :
+Déploiement sur le Mac : **git uniquement** (`git clone`/`git pull` dans
+`/Users/bruno/opt/AquarelleAuto`), **jamais rsync** (l'ancien
+`/Users/bruno/opt/ScanAUto/` est un dossier périmé : ne pas y déployer, ne pas
+le supprimer sans accord explicite). Le `config.json` du Mac porte des réglages
+runtime (mode test) : avant pull, sauvegarder (`cp config.json
+/tmp/config.mac.bak-<date>`), `git checkout -- config.json`, `git pull`,
+réappliquer les réglages runtime. Après redémarrage du serveur, **vérifier le
+vrai processus** (`lsof -nP -iTCP:5000 -sTCP:LISTEN`) : un ancien serveur non
+tué continue de servir l'ancien code. SSH depuis le laptop en un saut logique
+via `ProxyJump` (clé du laptop acceptée par le Mac, validé le 2026-12-30) :
 
 ```bash
 ssh -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 \
   -o ProxyJump="remi@serverfontenay.duckdns.org:7722" bruno@192.168.1.20
-rsync -az -e 'ssh -p 7722 -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519 \
-  -o ProxyJump="remi@serverfontenay.duckdns.org:7722"' <fichiers> \
-  bruno@192.168.1.20:/Users/bruno/opt/ScanAUto/
 ```
 
 Vérification après (re)lancement du tunnel — toujours la tester complète, pas
@@ -184,20 +200,20 @@ conçu pour un petit masque peint à la main. `claude/2_double_scan.py`
 (exige un second scan tourné à 180°) non lancé : pas de second scan.
 Le réglage **« Filtre anti-poussière par défaut »** existe dans Paramètres
 (`photoshop.filtre_poussiere`, défaut `claude_8_nettoyage`) — **le moteur
-n’est pas encore branché dans le pipeline**. `requirements.txt` ajoute
+depuis intégré au pipeline** (voir « Mise à jour 2026-12-31 (3) » ci-dessous). `requirements.txt` ajoute
 `numpy` + `opencv-contrib-python-headless` (variantes Claude) : compatibilité
-Python 3.9 du Mac à vérifier/épingler (4.x) à l’intégration.
+Python 3.9 du Mac vérifiée (cv2 4.12.0 + `xphoto`), moteur intégré depuis.
 
-**Étapes suivantes décidées (code étape par étape, prototype local
-d’abord, intégration ensuite)** : 1) Niveaux par dessin réglables en
-Paramètres (dessin 1 : entrée 80/1,00/240 ; dessin 2 : 80/1,00/230 —
-prototype Pillow validé sur page7) ; 2) anti-poussière (filtre par défaut
-ci-dessus, réglages à figer) ; 3) **aperçu du redimensionnement puis pause
-« donner la main dans Photoshop » avant le resize effectif** (21×14 cm
-tenus dans le cadre, proportionnel, 360 dpi, valeurs réglables ; reprise
-manuelle par relecture depuis le disque, le resize auto ne réécrase pas le
-fichier corrigé) ; 4) resize ; 5) nettoyage des bords (taches/restes sur
-les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
+**Étapes suivantes décidées le 2026-12-31 — statut au 2026-12-31** :
+1) Niveaux par dessin réglables en Paramètres (80/1,00/240 et 80/1,00/230) :
+**fait**. 2) Anti-poussière branché après les Niveaux : **fait** (voir mise à
+jour (3)). 3) Aperçu du redimensionnement puis pause « main dans Photoshop »
+**avant** le resize (21×14 cm, 360 dpi) : **non retenu tel quel** — la reprise
+manuelle existe après la retouche complète, avec détection de sauvegarde et
+relecture disque (voir mise à jour (4)) ; pas d'aperçu 21×14 cm implémenté.
+4) Resize et 5) nettoyage des bords : intégrés à la retouche locale Pillow.
+Le code de délimitation gardé (prototype étape 3) reste **non intégré** au
+`crop.py` livré (qui utilise la détection `contours`).
 
 ## Mise à jour 2026-12-31 — Photoshop n'est plus en automatique ; scan en standby
 - **Retouche automatique = Python local (Pillow) uniquement** : redimensionnement,
@@ -206,8 +222,9 @@ les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
   `mode=auto` macOS de `run_photoshop` supprimée). Photoshop (l'application)
   n'intervient que via le bouton « Prendre la main dans Photoshop » de la Preview
   (`open_manual`), la relecture des fichiers depuis le disque à la validation
-  restant inchangée. `photoshop.mode` devient `local` (sélection unique) ;
-  `photoshop.app_name` ne sert plus qu'à l'ouverture manuelle.
+  restant inchangée. `photoshop.mode` (alors `local`, sélection unique) a depuis
+  été **supprimé entièrement** (voir mise à jour (4)) ; `photoshop.app_name` ne
+  sert plus qu'à l'ouverture manuelle.
 - **Scan en standby** : scanner EPSON non détecté par macOS depuis le
   2026-12-31 ; la chaîne est vérifiée en **mode test** (`scan.mode=test`,
   `scan.test_image` = copie de la page brute, conduite par Paramètres) — le
@@ -245,8 +262,8 @@ les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
 - Overlay : une version réduite JPEG (max 1400 px, q85) `{date}_contours_preview.jpg`
   est générée en plus de `{date}_contours.png` (pleine résolution conservée).
 - Dépendance Mac (Python 3.9) : opencv-contrib-python-headless requis pour les
-  variantes Claude/FSR — compatibilité 3.9 à épingler si pip résout une 5.x.
-- Tests 7/7 OK (≈ 47 s ; la retouche exécute FSR par défaut sur les pages d'exemple).
+  variantes Claude/FSR — compatibilité 3.9 vérifiée sur le Mac (cv2 4.12.0).
+- Tests 9/9 OK (dont blocage/déblocage de la validation manuelle).
 
 ## Mise à jour 2026-12-31 (4) — Reprise manuelle : détection de sauvegarde + blocage ; nettoyage
 - Session manuelle : l'état « manual » expose `manual_changed` (via `/api/status` et
@@ -263,3 +280,15 @@ les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
   Paramètres, config.json, config.defaults.json, tests — rien ne le lisait),
   description « nettoyage Photoshop » de la découpe clarifiée, import inutilisé
   retiré, README réduit au code et aux fonctionnalités actuels (historique retiré).
+
+## Mise à jour 2026-12-31 (5) — Documentation vérifiée contre le code
+- Audit complet README/code/DECISIONS : les blocs présentés comme actuels mais
+  faux ont été corrigés ou annotés (ExtendScript supprimé, rsync/ScanAUto
+  remplacé par la procédure git, anti-poussière et niveaux par image marqués
+  faits, aperçu 21×14 cm avant resize marqué non retenu tel quel, `photoshop.mode`
+  marqué supprimé, écoute 0.0.0.0, compatibilité py39/cv2 4.12 vérifiée).
+- Libellé visible de l'étape 3 : « Retouche Photoshop » → « Retouche »
+  (la retouche automatique est locale Pillow ; l'identifiant interne reste
+  `photoshop`).
+- Ajout d'un `AGENTS.md` projet : état actuel, procédure de déploiement Mac,
+  pièges (serveur fantôme, prototypes /tmp hors git, ScanAUto intact).
