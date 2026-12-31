@@ -1,9 +1,44 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+*.so
+
+# Environment & config
+.env
+.env.local
+
+# Generated / runtime
 work/
 archives/
-exemples/
 logs/
 state.json
+*.pid
+*.log
+
+# Test & build artifacts
+*.7z
+*.egg-info/
+dist/
+build/
+.coverage
+.pytest_cache/
+.tox/
+.mypy_cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Runtime data
+exemples/
 diffusion.txt
+test.7z
