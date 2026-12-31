@@ -6,13 +6,14 @@
 {% if not snap.artifacts.images %}
 <p>Aucune image pour le moment : lancez le scan depuis l'écran Lancement.</p>
 {% else %}
-{% if snap.artifacts.page_url %}
+{% if snap.artifacts.page_meta %}
 <section class="paire">
-  <h2>Scan brut — page entière avant découpe</h2>
-  <figure class="raw">
-    <img src="{{ snap.artifacts.page_url }}" alt="Page scannée brute">
-    <ul class="meta"><li>{{ snap.artifacts.page_meta.width }}×{{ snap.artifacts.page_meta.height }} px · {{ snap.artifacts.page_meta.format }} · {{ snap.artifacts.page_meta.size_bytes }} octets</li></ul>
-  </figure>
+  <h2>Scan brut — fichier source (aperçu retiré)</h2>
+  <ul class="meta">
+    <li>nom : {{ snap.artifacts.page_meta.name }}</li>
+    <li>chemin : <code>{{ snap.artifacts.page_meta.path }}</code></li>
+    <li>{{ snap.artifacts.page_meta.width }}×{{ snap.artifacts.page_meta.height }} px · {{ snap.artifacts.page_meta.format }} · {{ snap.artifacts.page_meta.size_bytes }} octets</li>
+  </ul>
 </section>
 {% endif %}
 {% if snap.artifacts.contours_url %}
@@ -33,6 +34,8 @@
       <figcaption><strong>Avant</strong> — brut découpé</figcaption>
       <img src="{{ img.decoupe_url }}" alt="Image {{ img.index }} avant retouche">
       <ul class="meta">
+        <li>nom : {{ img.decoupe_meta.name if img.decoupe_meta else '—' }}</li>
+        <li>chemin : <code>{{ img.decoupe_meta.path if img.decoupe_meta else '—' }}</code></li>
         <li>{{ img.decoupe_meta.width if img.decoupe_meta else '—' }}×{{ img.decoupe_meta.height if img.decoupe_meta else '—' }} px · {{ img.decoupe_meta.format if img.decoupe_meta else '—' }} · {{ img.decoupe_meta.size_bytes if img.decoupe_meta else '—' }} octets</li>
       </ul>
     </figure>
@@ -40,6 +43,8 @@
       <figcaption><strong>Après</strong> — retouché</figcaption>
       <img src="{{ img.retouchee_url }}" alt="Image {{ img.index }} après retouche">
       <ul class="meta">
+        <li>nom : {{ img.retouchee_meta.name if img.retouchee_meta else '—' }}</li>
+        <li>chemin : <code>{{ img.retouchee_meta.path if img.retouchee_meta else '—' }}</code></li>
         <li>{{ img.retouchee_meta.width if img.retouchee_meta else '—' }}×{{ img.retouchee_meta.height if img.retouchee_meta else '—' }} px · {{ img.retouchee_meta.format if img.retouchee_meta else '—' }} · {{ img.retouchee_meta.size_bytes if img.retouchee_meta else '—' }} octets</li>
       </ul>
     </figure>

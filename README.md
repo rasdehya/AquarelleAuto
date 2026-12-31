@@ -1,9 +1,12 @@
 # AquarelleAuto
 
-Application web locale (Python, `127.0.0.1` uniquement) qui automatise, sur macOS :
+Application web locale (Python, écoute `0.0.0.0:5000` sur demande explicite — sans
+authentification, réseau de confiance uniquement) qui automatise, sur macOS :
 
-1. **Numérisation** d'une page (deux images, toujours aux mêmes positions) via Image Capture ;
-2. **Découpe** aux positions fixes de la configuration ;
+1. **Numérisation** d'une page portant deux cartons empilés (positions variables)
+   via le scanner EPSON (framework ImageCaptureCore) ;
+2. **Découpe** par détection des contours des cartons (tailles variables ; coordonnées
+   fixes mesurées en repli) ;
 3. **Retouche Photoshop** par ExtendScript (redimensionnement, nettoyage des bords, filtre Niveau) ;
 4. **Pause de validation** sur l'écran Preview ;
 5. **Export** : archive non compressée (PNG par défaut) + JPEG pour les réseaux sociaux ;
@@ -30,7 +33,7 @@ Aucune publication ni aucun mail ne peut partir sans le clic explicite « Valide
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
-python run.py          # http://127.0.0.1:5000
+python run.py          # http://0.0.0.0:5000 (voir config.json : app.host/app.port)
 ```
 
 ## Configuration
@@ -95,7 +98,7 @@ seules, et les trois écrans web. Aucun envoi réel pendant les tests.
 ## Arborescence
 
 ```
-run.py                     point d'entrée (127.0.0.1 uniquement)
+run.py                     point d'entrée (hôte/port lus dans config.json, défaut 0.0.0.0:5000)
 config.json                configuration runtime (écran Paramètres)
 config.defaults.json       valeurs d'origine restaurables
 aquarelle/
@@ -129,8 +132,10 @@ Déploiement effectué le 2026-12-30 dans **`/Users/bruno/opt/ScanAUto`** :
 venv Python 3.9.6 avec Flask 3.1.3 et Pillow 11.3.0, les 6 tests du pipeline
 y passent en mode simulation, et le serveur démarre sur `127.0.0.1:5000`.
 Lancement sur le Mac : `cd ~/opt/ScanAUto && .venv/bin/python run.py`.
-Sur demande explicite : le serveur écoute sur `0.0.0.0:5000` (accès depuis le
-réseau local, sans authentification — voir `DECISIONS.md`).
+Écoute sur `0.0.0.0:5000` sur demande explicite (accès depuis le réseau local,
+sans authentification — voir `DECISIONS.md`). Depuis le laptop hors LAN :
+tunnel SSH `ProxyJump` via la passerelle `serverfontenay.duckdns.org:7722`
+(port local 5000) — voir la section « Connexion à distance » de `DECISIONS.md`.
 
 ## Travaux en cours (31 décembre 2026)
 

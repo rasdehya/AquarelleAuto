@@ -16,7 +16,7 @@ STEP_OF_CATEGORY = {
 
 # Schéma de l'écran Paramètres : (catégorie, chemin pointé, type, libellé, description, min, max, options)
 SETTINGS_SCHEMA = [
-    ("scan", "mode", "select", "Mode de scan", "auto = Image Capture sur macOS ; simulation = page d'exemple générée.", None, None, ["auto", "simulation"]),
+    ("scan", "mode", "select", "Mode de scan", "auto = scan via ImageCaptureCore (pagescan) sur macOS ; simulation = page d'exemple générée.", None, None, ["auto", "simulation"]),
     ("scan", "command", "text", "Commande de scan (macOS)", "Commande shell du Mac, avec {output} remplacé par le chemin de sortie. Vide = scan via ImageCaptureCore (pagescan).", None, None, None),
     ("scan", "device", "text", "Scanner (filtre de nom)", "Sous-chaîne du nom du scanner, ex. « V37 ». Vide = premier scanner à plat détecté.", None, None, None),
     ("scan", "dpi", "int", "Résolution (DPI)", "Résolution de la page scannée.", 72, 1200, None),

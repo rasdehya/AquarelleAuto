@@ -53,7 +53,7 @@ def create_app(project_root):
     def preview():
         snap = ctrl().state.snapshot()
         page_path = snap["artifacts"].get("page")
-        snap["artifacts"]["page_url"] = media_url(page_path)
+        # Aperçu du scan brut retiré : seuls nom/chemin sont affichés (page_meta).
         snap["artifacts"]["page_meta"] = metadata(page_path) if page_path and Path(page_path).exists() else None
         contours_path = snap["artifacts"].get("contours")
         snap["artifacts"]["contours_url"] = media_url(contours_path) if contours_path and Path(contours_path).exists() else None
