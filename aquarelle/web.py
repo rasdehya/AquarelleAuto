@@ -1,4 +1,4 @@
-"""Interface web locale (127.0.0.1 uniquement) — 2 écrans décisionnels + Paramètres."""
+"""Interface web locale (0.0.0.0:5000 (configurable)) — 2 écrans décisionnels + Paramètres."""
 import threading
 from pathlib import Path
 
