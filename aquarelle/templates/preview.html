@@ -8,22 +8,24 @@
 {% else %}
 {% if snap.artifacts.page_meta %}
 <section class="paire">
-  <h2>Scan brut — fichier source (aperçu retiré)</h2>
+  <h2>Étape 1 — Scan brut avec overlay (lignes rouges)</h2>
+  {% if snap.artifacts.contours_preview_url %}
+  <figure class="raw">
+    <img src="{{ snap.artifacts.contours_preview_url }}" alt="Scan brut avec les lignes de démarcation estimées">
+    <ul class="meta">
+      <li>nom : {{ snap.artifacts.page_meta.name }} · chemin : <code>{{ snap.artifacts.page_meta.path }}</code></li>
+      <li>overlay : nom : {{ snap.artifacts.contours_preview_meta.name }} · {{ snap.artifacts.contours_preview_meta.width }}×{{ snap.artifacts.contours_preview_meta.height }} px (réduit pour l'écran) · chemin : <code>{{ snap.artifacts.contours_preview_meta.path }}</code></li>
+      <li>scan brut : {{ snap.artifacts.page_meta.width }}×{{ snap.artifacts.page_meta.height }} px · {{ snap.artifacts.page_meta.format }} · {{ snap.artifacts.page_meta.size_bytes }} octets (pleine résolution sur disque)</li>
+    </ul>
+  </figure>
+  {% else %}
   <ul class="meta">
     <li>nom : {{ snap.artifacts.page_meta.name }}</li>
     <li>chemin : <code>{{ snap.artifacts.page_meta.path }}</code></li>
     <li>{{ snap.artifacts.page_meta.width }}×{{ snap.artifacts.page_meta.height }} px · {{ snap.artifacts.page_meta.format }} · {{ snap.artifacts.page_meta.size_bytes }} octets</li>
   </ul>
-</section>
-{% endif %}
-{% if snap.artifacts.contours_url %}
-<section class="paire">
-  <h2>Lignes de démarcation estimées — <span style="color:#d00">traits rouges</span>, coins jaunes</h2>
-  <p>Chaque trait suit la frontière carton/fond détectée (ombre portée traversée, puis papier) ; la découpe suit exactement ces lignes. Image 1 = carton du haut, image 2 = carton du bas.</p>
-  <figure class="raw">
-    <img src="{{ snap.artifacts.contours_url }}" alt="Page scannée avec les lignes de démarcation estimées">
-    <ul class="meta"><li>{{ snap.artifacts.contours_meta.width }}×{{ snap.artifacts.contours_meta.height }} px · {{ snap.artifacts.contours_meta.format }} · {{ snap.artifacts.contours_meta.size_bytes }} octets</li></ul>
-  </figure>
+  <p><em>Overlay indisponible (découpe exécutée ?) : image du scan non affichée.</em></p>
+  {% endif %}
 </section>
 {% endif %}
 {% for img in snap.artifacts.images %}
@@ -31,8 +33,8 @@
   <h2>Image {{ img.index }}</h2>
   <div class="pair">
     <figure>
-      <figcaption><strong>Avant</strong> — brut découpé</figcaption>
-      <img src="{{ img.decoupe_url }}" alt="Image {{ img.index }} avant retouche">
+      <figcaption><strong>Étape 2 — Découpée</strong> — brut découpé</figcaption>
+      <img src="{{ img.decoupe_url }}" alt="Image {{ img.index }} découpée">
       <ul class="meta">
         <li>nom : {{ img.decoupe_meta.name if img.decoupe_meta else '—' }}</li>
         <li>chemin : <code>{{ img.decoupe_meta.path if img.decoupe_meta else '—' }}</code></li>
@@ -40,8 +42,17 @@
       </ul>
     </figure>
     <figure>
-      <figcaption><strong>Après</strong> — retouché</figcaption>
-      <img src="{{ img.retouchee_url }}" alt="Image {{ img.index }} après retouche">
+      <figcaption><strong>Étape 3 — Après niveaux</strong> — redimensionnée, bords nettoyés</figcaption>
+      <img src="{{ img.niveaux_url }}" alt="Image {{ img.index }} après niveaux">
+      <ul class="meta">
+        <li>nom : {{ img.niveaux_meta.name if img.niveaux_meta else '—' }}</li>
+        <li>chemin : <code>{{ img.niveaux_meta.path if img.niveaux_meta else '—' }}</code></li>
+        <li>{{ img.niveaux_meta.width if img.niveaux_meta else '—' }}×{{ img.niveaux_meta.height if img.niveaux_meta else '—' }} px · {{ img.niveaux_meta.format if img.niveaux_meta else '—' }} · {{ img.niveaux_meta.size_bytes if img.niveaux_meta else '—' }} octets</li>
+      </ul>
+    </figure>
+    <figure>
+      <figcaption><strong>Étape 3 — Après anti-poussière</strong> — filtre actif</figcaption>
+      <img src="{{ img.retouchee_url }}" alt="Image {{ img.index }} après anti-poussière">
       <ul class="meta">
         <li>nom : {{ img.retouchee_meta.name if img.retouchee_meta else '—' }}</li>
         <li>chemin : <code>{{ img.retouchee_meta.path if img.retouchee_meta else '—' }}</code></li>
@@ -71,6 +82,7 @@ function fingerprint(s) {
     s.pipeline_status, s.manual, s.session_id, s.artifacts.page, s.artifacts.contours,
     (s.artifacts.images || []).map(i => [
       i.decoupe_meta && i.decoupe_meta.sha256,
+      i.niveaux_meta && i.niveaux_meta.sha256,
       i.retouchee_meta && i.retouchee_meta.sha256,
       i.archive, i.social
     ])

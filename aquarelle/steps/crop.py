@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 from ..config_store import format_name
-from ..imaging import save
+from ..imaging import save, scaled_copy
 
 
 def _row_sums(grad_img):
@@ -797,8 +797,16 @@ def _save_contours_overlay(page, boxes, work_dir, date, logger):
                 draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 220, 0), outline=(255, 0, 0), width=max(2, width // 2))
         out = Path(work_dir) / f"{date}_contours.png"
         save(overlay, out)
+        # version réduite pour l'écran (la pleine résolution reste sur disque)
+        try:
+            preview_path = Path(work_dir) / f"{date}_contours_preview.jpg"
+            scaled_copy(overlay, 1400).save(preview_path, "JPEG", quality=85)
+            preview = str(preview_path)
+        except Exception as exc:
+            logger.warning("Version réduite de l'overlay impossible : %s", exc)
+            preview = None
         logger.info("Lignes de démarcation affichées dans la Preview : %s", out)
-        return out
+        return out, preview
     except Exception as exc:  # l'overlay est un diagnostic : ne jamais casser la découpe
         logger.warning("Overlay des lignes de démarcation impossible : %s", exc)
         return None
@@ -867,9 +875,11 @@ def run_crop_with_info(page_path, cfg, work_dir, date, logger):
             out = work_dir / format_name(cfg["decoupe"]["filename"], date=date, index=i)
             save(crop, out)
             outs.append(out)
-        overlay_path = _save_contours_overlay(page, boxes, work_dir, date, logger)
+        overlay = _save_contours_overlay(page, boxes, work_dir, date, logger)
+        overlay_path, overlay_preview = (overlay if overlay else (None, None))
         info = {
             "contours": str(overlay_path) if overlay_path else None,
+            "contours_preview": str(overlay_preview) if overlay_preview else None,
             "corners": [[[int(cx), int(cy)] for cx, cy in item_corners(item)] for item in boxes],
         }
     return outs, info

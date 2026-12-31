@@ -67,6 +67,14 @@ def resize_to(im, target_w, target_h):
     return im
 
 
+def scaled_copy(im, max_width):
+    """Copie réduite pour l'écran (pleine résolution conservée par l'appelant)."""
+    if im.width <= max_width:
+        return im.copy()
+    h = round(im.height * max_width / im.width)
+    return im.resize((max_width, h), Image.LANCZOS)
+
+
 def save(im, path, fmt=None, jpeg_quality=None):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

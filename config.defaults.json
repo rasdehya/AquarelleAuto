@@ -57,6 +57,7 @@
     "levels_output_black": 0,
     "levels_output_white": 255,
     "filename": "{date}_{index}_retouchee.png",
+    "niveaux_filename": "{date}_{index}_niveaux.png",
     "filtre_poussiere": "claude_8_nettoyage"
   },
   "export": {

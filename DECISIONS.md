@@ -224,3 +224,26 @@ les bords). Le code de délimitation gardé est celui de l’étape 3 ci-dessus.
   image 2 : 80 / 1,00 / 230**. Sortie partagée inchangée (`levels_output_black/white` = 0/255).
 - Demande utilisateur (2026-12-31) ; correspond aux défauts « dessin 1 / dessin 2 »
   consignés le 2026-12-30. Anti-poussière toujours pas branché.
+
+## Mise à jour 2026-12-31 (3) — Anti-poussière intégrée + Preview « toutes les étapes »
+- Le **moteur anti-poussière est branché** dans la retouche : `aquarelle/steps/dust.py`
+  (nouveau), appliqué **après les Niveaux, sur l'image redimensionnée**. Toutes les
+  méthodes exposées dans Paramètres sont implémentées (aucune option muette) :
+  claude_7_auto / 7a_k3 / 7b_k8 / 7c_noyau13 (port fidèle de `claude/1_auto.py`) ;
+  claude_8_nettoyage / 8a_seuils_haut (28/24/21) / 8b_seuils_bas (15/13/11) /
+  8c_aires_elargies (minuscules 2-15, petites 16-80, moyennes 81-220, protection >220) /
+  8d_protection21 (dilatation de protection 21 px) — port de `scipt_nettoyage.py`
+  (FSR `xphoto` pour les moyennes : pour `xphoto.inpaint`, 0 = pixel à reconstruire,
+  ≠0 = valide — comportement vérifié dans la doc OpenCV) ; pillow_med3_s25 /
+  pillow_med5_s40 / cv_median5_s25 / cv_nlm_h10 / inpaint_compact_s60 (prototypes n°2-6,
+  définitions reprises de `run_comparaison.py`) ; aucun.
+- Intermédiaires **conservés dans le dossier de session** : `{date}_{i}_niveaux.png`
+  (après redimensionnement + bords + Niveaux, avant anti-poussière ; nom réglable via
+  `photoshop.niveaux_filename`) et `{date}_{i}_retouchee.png` (finale). La Preview
+  affiche désormais : **scan brut avec overlay (réduit pour l'écran), découpée, après
+  niveaux, après anti-poussière** — plus d'aperçu retiré.
+- Overlay : une version réduite JPEG (max 1400 px, q85) `{date}_contours_preview.jpg`
+  est générée en plus de `{date}_contours.png` (pleine résolution conservée).
+- Dépendance Mac (Python 3.9) : opencv-contrib-python-headless requis pour les
+  variantes Claude/FSR — compatibilité 3.9 à épingler si pip résout une 5.x.
+- Tests 7/7 OK (≈ 47 s ; la retouche exécute FSR par défaut sur les pages d'exemple).

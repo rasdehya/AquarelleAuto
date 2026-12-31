@@ -55,10 +55,11 @@ class Controller:
         return {"ok": False, "step": step, "error": str(exc)}
 
     def _artifacts_with_metadata(self, artifacts):
-        out = {"page": artifacts.get("page"), "contours": artifacts.get("contours"), "images": []}
+        out = {"page": artifacts.get("page"), "contours": artifacts.get("contours"),
+               "contours_preview": artifacts.get("contours_preview"), "images": []}
         for img in artifacts.get("images", []):
             entry = dict(img)
-            for key in ("decoupe", "retouchee", "archive", "social"):
+            for key in ("decoupe", "niveaux", "retouchee", "archive", "social"):
                 p = img.get(key)
                 entry[key + "_meta"] = metadata(p) if p and Path(p).exists() else None
             out["images"].append(entry)
@@ -85,6 +86,7 @@ class Controller:
                 self.state.set_step("decoupe", EN_COURS)
                 decoupes, crop_info = crop.run_crop_with_info(page, self.cfg, work_dir, date, self.logger)
                 artifacts["contours"] = crop_info.get("contours")
+                artifacts["contours_preview"] = crop_info.get("contours_preview")
                 artifacts["images"] = [
                     {"index": i + 1, "decoupe": str(p),
                      "corners": crop_info.get("corners", [])[i] if i < len(crop_info.get("corners", [])) else None}
@@ -95,8 +97,10 @@ class Controller:
 
                 self.state.set_step("photoshop", EN_COURS)
                 retouchees = photoshop.run_photoshop(decoupes, self.cfg, work_dir, date, self.logger)
-                for img, p in zip(artifacts["images"], retouchees):
+                niveaux = photoshop.niveaux_paths(self.cfg, work_dir, date, len(decoupes))
+                for img, p, npath in zip(artifacts["images"], retouchees, niveaux):
                     img["retouchee"] = str(p)
+                    img["niveaux"] = str(npath)
                 self.logger.info("Étape retouche terminée : %s", retouchees)
                 self.state.set_step("photoshop", TERMINE)
             except Exception as e:

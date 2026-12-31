@@ -53,13 +53,15 @@ def create_app(project_root):
     def preview():
         snap = ctrl().state.snapshot()
         page_path = snap["artifacts"].get("page")
-        # Aperçu du scan brut retiré : seuls nom/chemin sont affichés (page_meta).
+        # Scan brut : seules les métadonnées de la page sont affichées à côté de l'overlay.
         snap["artifacts"]["page_meta"] = metadata(page_path) if page_path and Path(page_path).exists() else None
-        contours_path = snap["artifacts"].get("contours")
-        snap["artifacts"]["contours_url"] = media_url(contours_path) if contours_path and Path(contours_path).exists() else None
-        snap["artifacts"]["contours_meta"] = metadata(contours_path) if contours_path and Path(contours_path).exists() else None
+        for key in ("contours", "contours_preview"):
+            p = snap["artifacts"].get(key)
+            snap["artifacts"][key + "_url"] = media_url(p) if p and Path(p).exists() else None
+            snap["artifacts"][key + "_meta"] = metadata(p) if p and Path(p).exists() else None
         for img in snap["artifacts"]["images"]:
             img["decoupe_url"] = media_url(img.get("decoupe"))
+            img["niveaux_url"] = media_url(img.get("niveaux"))
             img["retouchee_url"] = media_url(img.get("retouchee"))
         return render_template("preview.html", snap=snap)
 
